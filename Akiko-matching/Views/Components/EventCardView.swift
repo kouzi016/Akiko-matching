@@ -32,6 +32,8 @@ struct EventCardView: View {
                                 Text(event.hostDepartment)
                                     .font(.caption)
                                     .foregroundStyle(NeumorphicTheme.textSecondary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
                                 if let mbti = event.hostMBTI {
                                     let isMatch = mbti.isHighlyCompatible(with: store.profile.mbti)
                                     if isMatch {
