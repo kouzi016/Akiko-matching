@@ -35,20 +35,16 @@ struct EventCardView: View {
                                 if let mbti = event.hostMBTI {
                                     let isMatch = mbti.isHighlyCompatible(with: store.profile.mbti)
                                     if isMatch {
-                                        HStack(spacing: 2) {
-                                            Image(systemName: "star.fill")
-                                                .font(.system(size: 9))
-                                            Text("\(mbti.rawValue) (相性◎)")
-                                        }
-                                        .font(.caption2.weight(.bold))
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 3)
-                                        .background(
-                                            LinearGradient(colors: [NeumorphicTheme.accentSoft, NeumorphicTheme.accent], startPoint: .topLeading, endPoint: .bottomTrailing)
-                                        )
-                                        .foregroundStyle(.white)
-                                        .clipShape(Capsule())
-                                        .shadow(color: NeumorphicTheme.accent.opacity(0.3), radius: 2, x: 1, y: 1)
+                                        Text(mbti.rawValue)
+                                            .font(.caption2.weight(.bold))
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 3)
+                                            .background(
+                                                LinearGradient(colors: [NeumorphicTheme.accentSoft, NeumorphicTheme.accent], startPoint: .topLeading, endPoint: .bottomTrailing)
+                                            )
+                                            .foregroundStyle(.white)
+                                            .clipShape(Capsule())
+                                            .shadow(color: NeumorphicTheme.accent.opacity(0.5), radius: 3, x: 0, y: 0)
                                     } else {
                                         Text(mbti.rawValue)
                                             .font(.caption2.weight(.regular))
