@@ -1,0 +1,437 @@
+import SwiftUI
+
+struct CreateEventView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    var editEvent: MatchEvent? // 追加: 編集モード用
+
+    @State private var isToday = true
+    @State private var selectedDate = Date()
+    @State private var selectedWeekday: Weekday = Weekday.from() ?? .monday
+    @State private var selectedPeriods: Set<Int> = []
+    @State private var selectedGenres: Set<EventGenre> = []
+    @State private var descriptionText = ""
+    @State private var maxParticipants = 2
+    @State private var isGuerrilla = false
+    @State private var didPost = false
+
+    private let periods = Array(1...5)
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    slotSection
+                    participantSection
+                    genreSection
+                    descriptionSection
+
+                    NeumorphicButton(
+                        title: editEvent != nil ? "募集を更新する" : "募集を投稿する",
+                        systemImage: "paperplane.fill",
+                        isDisabled: !canPost,
+                        action: postEvent
+                    )
+                }
+                .padding(20)
+            }
+            .neumorphicScreen()
+            .navigationTitle(editEvent != nil ? "募集を編集" : "募集する")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.light, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("キャンセル") {
+                        dismiss()
+                    }
+                    .foregroundStyle(NeumorphicTheme.accent)
+                }
+            }
+            .onAppear {
+                if let editEvent = editEvent {
+                    isGuerrilla = editEvent.isGuerrilla
+                    if let d = editEvent.eventDate {
+                        isToday = Calendar.current.isDateInToday(d)
+                        selectedDate = d
+                    }
+                    selectedWeekday = editEvent.weekday
+                    selectedPeriods = Set(editEvent.periods.isEmpty ? [editEvent.period] : editEvent.periods)
+                    selectedGenres = Set(editEvent.genres)
+                    descriptionText = editEvent.description
+                    maxParticipants = editEvent.maxParticipants
+                } else {
+                    if let today = Weekday.from() {
+                        selectedWeekday = today
+                    }
+                    syncPeriodToFreeSlot(for: selectedWeekday)
+                }
+            }
+            .alert("投稿しました", isPresented: $didPost) {
+                Button("OK") {
+                    descriptionText = ""
+                    selectedGenres = []
+                    dismiss()
+                }
+            } message: {
+                if isGuerrilla {
+                    Text("ゲリラ募集（今から1時間）を公開しました！")
+                } else {
+                    let sorted = Array(selectedPeriods).sorted()
+                    let strings = sorted.map { "\($0)限" }.joined(separator: "・")
+                    Text("\(selectedWeekday.fullName) \(strings)の募集を公開しました。")
+                }
+            }
+        }
+    }
+
+    // MARK: - Sections
+
+    private var slotSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                NeumorphicSectionHeader(title: isGuerrilla ? "ゲリラ募集" : "対象の空きコマ")
+                Spacer()
+                Toggle("今すぐ!", isOn: $isGuerrilla)
+                    .tint(NeumorphicTheme.accent)
+                    .labelsHidden()
+            }
+
+            if isGuerrilla {
+                Text("「今から1時間だけひま！」という突発的なゲリラステータスを発動します。タイムラインの最上部に目立つように表示されます。")
+                    .font(.caption)
+                    .foregroundStyle(NeumorphicTheme.accent)
+                    .padding(.bottom, 4)
+            } else {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("日付")
+                        .font(.caption)
+                        .foregroundStyle(NeumorphicTheme.textSecondary)
+
+                    HStack {
+                        Button {
+                            isToday = true
+                            selectedDate = Date()
+                            updateWeekdayFromDate()
+                        } label: {
+                            Text("今日")
+                                .font(.subheadline.bold())
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .foregroundStyle(isToday ? Color.white : NeumorphicTheme.textPrimary)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(isToday ? NeumorphicTheme.accent : NeumorphicTheme.base)
+                                        .shadow(color: NeumorphicTheme.shadow.opacity(0.15), radius: 2, x: 1, y: 1)
+                                )
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            isToday = false
+                        } label: {
+                            Text("日付を指定")
+                                .font(.subheadline.bold())
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .foregroundStyle(!isToday ? Color.white : NeumorphicTheme.textPrimary)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(!isToday ? NeumorphicTheme.accent : NeumorphicTheme.base)
+                                        .shadow(color: NeumorphicTheme.shadow.opacity(0.15), radius: 2, x: 1, y: 1)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    if !isToday {
+                        DatePicker("日付を選択", selection: $selectedDate, displayedComponents: .date)
+                            .datePickerStyle(.compact)
+                            .onChange(of: selectedDate) { _, _ in
+                                updateWeekdayFromDate()
+                            }
+                    }
+
+                    Text("曜日: \(selectedWeekday.fullName)")
+                        .font(.caption)
+                        .foregroundStyle(NeumorphicTheme.accent)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("時限")
+                        .font(.caption)
+                        .foregroundStyle(NeumorphicTheme.textSecondary)
+
+                    PeriodPickerRow(
+                        periods: periods,
+                        selectedPeriods: $selectedPeriods,
+                        isFreePeriod: { period in
+                            store.isFree(weekday: selectedWeekday, period: period)
+                        }
+                    )
+
+                    if store.freePeriods(for: selectedWeekday).isEmpty {
+                        Text("この曜日の空きコマは未登録（マイページで設定）")
+                            .font(.caption)
+                            .foregroundStyle(NeumorphicTheme.textSecondary)
+                    } else {
+                        Label("凹み＋緑 = 登録済みの空きコマ", systemImage: "checkmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(NeumorphicTheme.freeSlot)
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .neumorphicConvex(cornerRadius: 20, padding: 0)
+    }
+
+    private var participantSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            NeumorphicSectionHeader(title: "募集人数", subtitle: "最大何人まで募集するか")
+
+            Stepper(value: $maxParticipants, in: 2...10) {
+                Text("最大 \(maxParticipants) 人")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(NeumorphicTheme.textPrimary)
+            }
+            .padding(.horizontal, 8)
+        }
+        .padding(18)
+        .neumorphicConvex(cornerRadius: 20, padding: 0)
+    }
+
+    private var weekdayPicker: some View {
+        HStack(spacing: 6) {
+            ForEach(Weekday.allCases) { day in
+                let isSelected = selectedWeekday == day
+                Button {
+                    selectedWeekday = day
+                    syncPeriodToFreeSlot(for: day)
+                } label: {
+                    Text(day.shortName)
+                        .font(.subheadline.weight(isSelected ? .bold : .medium))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .foregroundStyle(isSelected ? Color.white : NeumorphicTheme.textPrimary)
+                        .background(
+                            Group {
+                                if isSelected {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(NeumorphicTheme.accent)
+                                } else {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(NeumorphicTheme.base)
+                                        .shadow(color: NeumorphicTheme.highlight, radius: 3, x: -2, y: -2)
+                                        .shadow(color: NeumorphicTheme.shadow, radius: 3, x: 2, y: 2)
+                                }
+                            }
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var genreSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            NeumorphicSectionHeader(title: "ジャンル", subtitle: "1つ以上選択")
+
+            ForEach(EventGenre.allCases) { genre in
+                GenreToggleRow(
+                    genre: genre,
+                    isOn: selectedGenres.contains(genre)
+                ) {
+                    if selectedGenres.contains(genre) {
+                        selectedGenres.remove(genre)
+                    } else {
+                        selectedGenres.insert(genre)
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .neumorphicConvex(cornerRadius: 20, padding: 0)
+    }
+
+    private var descriptionSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            NeumorphicSectionHeader(title: "ひとこと（詳細）")
+            NeumorphicTextField(
+                placeholder: "例：〇〇カフェに一緒に行ける人",
+                text: $descriptionText,
+                axis: .vertical,
+                lineLimit: 3...6
+            )
+        }
+        .padding(18)
+        .neumorphicConvex(cornerRadius: 20, padding: 0)
+    }
+
+    private var canPost: Bool {
+        !selectedPeriods.isEmpty &&
+        !selectedGenres.isEmpty &&
+        !descriptionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func syncPeriodToFreeSlot(for weekday: Weekday) {
+        let free = store.freePeriods(for: weekday)
+        if !selectedPeriods.isDisjoint(with: Set(free)) { return }
+        if let first = free.first {
+            selectedPeriods = [first]
+        } else {
+            selectedPeriods = []
+        }
+    }
+    
+    private func updateWeekdayFromDate() {
+        if let w = Weekday.from(date: selectedDate) {
+            selectedWeekday = w
+            syncPeriodToFreeSlot(for: w)
+        }
+    }
+
+    private func postEvent() {
+        if let edit = editEvent {
+            var updated = edit
+            updated.isGuerrilla = isGuerrilla
+            updated.eventDate = isGuerrilla ? Date() : selectedDate
+            updated.weekday = selectedWeekday
+            
+            let sortedPeriods = Array(selectedPeriods).sorted()
+            updated.period = sortedPeriods.first ?? 1
+            updated.periods = sortedPeriods
+            
+            updated.genres = Array(selectedGenres)
+            updated.description = descriptionText.trimmingCharacters(in: .whitespacesAndNewlines)
+            updated.maxParticipants = maxParticipants
+            updated.currentParticipants = min(edit.currentParticipants, maxParticipants)
+            
+            if let eventDate = updated.eventDate {
+                let calendar = Calendar.current
+                updated.expireAt = calendar.date(bySettingHour: 23, minute: 59, second: 59, of: eventDate)
+            }
+            
+            FirestoreManager.shared.updateEvent(updated) { error in
+                if let error = error {
+                    print("Error updating event: \(error)")
+                }
+            }
+        } else {
+            store.postEvent(
+                eventDate: isGuerrilla ? Date() : selectedDate,
+                weekday: selectedWeekday,
+                periods: Array(selectedPeriods).sorted(),
+                genres: Array(selectedGenres),
+                description: descriptionText.trimmingCharacters(in: .whitespacesAndNewlines),
+                maxParticipants: maxParticipants,
+                isGuerrilla: isGuerrilla
+            )
+        }
+        didPost = true
+    }
+}
+
+// MARK: - ジャンルトグル
+
+private struct GenreToggleRow: View {
+    let genre: EventGenre
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Label(genre.rawValue, systemImage: genre.icon)
+                    .foregroundStyle(NeumorphicTheme.textPrimary)
+                Spacer()
+                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isOn ? NeumorphicTheme.accent : NeumorphicTheme.textSecondary)
+            }
+            .padding(12)
+            .neumorphicConcave(cornerRadius: 12, isActive: isOn)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - 時限選択
+
+private struct PeriodPickerRow: View {
+    let periods: [Int]
+    @Binding var selectedPeriods: Set<Int>
+    let isFreePeriod: (Int) -> Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(periods, id: \.self) { period in
+                let isFree = isFreePeriod(period)
+                let isSelected = selectedPeriods.contains(period)
+
+                Button {
+                    if isSelected {
+                        selectedPeriods.remove(period)
+                    } else {
+                        if selectedPeriods.isEmpty {
+                            selectedPeriods.insert(period)
+                        } else if selectedPeriods.count == 1 {
+                            let current = selectedPeriods.first!
+                            if abs(current - period) == 1 {
+                                selectedPeriods.insert(period)
+                            } else {
+                                // 連続していない場合は、新しく選んだ1コマのみにする
+                                selectedPeriods = [period]
+                            }
+                        } else {
+                            // 既に2コマ選択されている場合は、新しく選んだ1コマのみにする
+                            selectedPeriods = [period]
+                        }
+                    }
+                } label: {
+                    Text("\(period)限")
+                        .font(.subheadline.weight(isSelected ? .bold : .medium))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .foregroundStyle(foreground(isFree: isFree, isSelected: isSelected))
+                        .background(cellBackground(isFree: isFree, isSelected: isSelected))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func cellBackground(isFree: Bool, isSelected: Bool) -> some View {
+        if isSelected {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(isFree ? NeumorphicTheme.freeSlot : NeumorphicTheme.accent)
+                .shadow(color: NeumorphicTheme.shadow.opacity(0.25), radius: 3, x: 2, y: 2)
+        } else if isFree {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(NeumorphicTheme.baseDark)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(NeumorphicTheme.freeSlot.opacity(0.6), lineWidth: 1.5)
+                )
+                .shadow(color: NeumorphicTheme.shadow.opacity(0.15), radius: 2, x: 1, y: 1)
+                .shadow(color: NeumorphicTheme.highlight.opacity(0.3), radius: 2, x: -1, y: -1)
+        } else {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(NeumorphicTheme.base)
+                .shadow(color: NeumorphicTheme.highlight, radius: 4, x: -3, y: -3)
+                .shadow(color: NeumorphicTheme.shadow, radius: 4, x: 3, y: 3)
+        }
+    }
+
+    private func foreground(isFree: Bool, isSelected: Bool) -> Color {
+        if isSelected { return .white }
+        if isFree { return NeumorphicTheme.freeSlot }
+        return NeumorphicTheme.textPrimary
+    }
+}
+
+#Preview {
+    CreateEventView()
+        .environment(AppStore())
+}

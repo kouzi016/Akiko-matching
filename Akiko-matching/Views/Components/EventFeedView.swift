@@ -1,0 +1,198 @@
+import SwiftUI
+import FirebaseAuth
+
+struct EventFeedView: View {
+    @Environment(AppStore.self) private var store
+
+    let events: [MatchEvent]
+    @Binding var genreFilter: EventGenre?
+    var banner: AnyView?
+    var showOpenChatButton: Bool = false
+
+    @State private var selectedDirectThread: ChatThread?
+    @State private var selectedGroupThread: ChatThread?
+    @State private var showOpenChatSheet = false
+    
+    // 脳汁演出用ステート
+    @State private var showPachinkoEffect = false
+    @State private var seenGuerrillaIDs: Set<UUID> = []
+    @AppStorage("hideGuerrillaEffectDate") private var hideGuerrillaEffectDate: String = ""
+
+    private var guerrillaEvents: [MatchEvent] {
+        events.filter { $0.isGuerrilla }
+    }
+
+    private var normalEvents: [MatchEvent] {
+        events.filter { !$0.isGuerrilla }
+    }
+
+    var body: some View {
+        ZStack {
+            VStack(spacing: 0) {
+                GenreFilterBar(selectedGenre: $genreFilter)
+                    .padding(.vertical, 12)
+
+                if showOpenChatButton {
+                    openChatProminentButton
+                }
+
+                if let banner {
+                    banner
+                }
+
+                if events.isEmpty {
+                    emptyState
+                } else {
+                    ScrollView {
+                        VStack(spacing: 24) {
+                            if !guerrillaEvents.isEmpty {
+                                guerrillaSection
+                            }
+
+                            LazyVStack(spacing: 14) {
+                                ForEach(normalEvents) { event in
+                                    EventCardView(event: event) {
+                                        store.joinEventChat(for: event) { thread in
+                                            if let thread = thread {
+                                                selectedGroupThread = thread
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 20)
+                        }
+                        .padding(.bottom, 20)
+                        .padding(.top, 8)
+                    }
+                    .refreshable {
+                        store.setupFirestore()
+                    }
+                }
+            }
+            .navigationDestination(item: $selectedDirectThread) { thread in
+                ChatDetailView(threadID: thread.id)
+            }
+            .navigationDestination(item: $selectedGroupThread) { thread in
+                ChatDetailView(threadID: thread.id)
+            }
+            .sheet(isPresented: $showOpenChatSheet) {
+                OpenChatJoinSheet { thread in
+                    selectedGroupThread = thread
+                }
+            }
+            .onAppear { checkGuerrilla() }
+            .onChange(of: events) { _, _ in checkGuerrilla() }
+
+            // 先バレ・脳汁演出
+            PachinkoFlashView(isShowing: $showPachinkoEffect) {
+                let formatter = DateFormatter()
+                formatter.dateFormat = "yyyy-MM-dd"
+                hideGuerrillaEffectDate = formatter.string(from: Date())
+            }
+        }
+        .neumorphicScreen()
+    }
+
+    private func checkGuerrilla() {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        let todayString = formatter.string(from: Date())
+        
+        if hideGuerrillaEffectDate == todayString {
+            return
+        }
+        
+        let currentUserId = Auth.auth().currentUser?.uid ?? AppStore.localUserId
+
+        for event in guerrillaEvents {
+            if event.hostId == currentUserId { continue }
+            if !seenGuerrillaIDs.contains(event.id) {
+                seenGuerrillaIDs.insert(event.id)
+                showPachinkoEffect = true
+            }
+        }
+    }
+
+    private var guerrillaSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: "flame.fill")
+                    .foregroundStyle(.red)
+                Text("ゲリラ募集！今すぐひま！")
+                    .font(.headline)
+                    .foregroundStyle(NeumorphicTheme.textPrimary)
+            }
+            .padding(.horizontal, 20)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 16) {
+                    ForEach(guerrillaEvents) { event in
+                        EventCardView(event: event) {
+                            store.joinEventChat(for: event) { thread in
+                                if let thread = thread {
+                                    selectedGroupThread = thread
+                                }
+                            }
+                        }
+                        .frame(width: 300) // 横スクロール用に幅を固定
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+            }
+        }
+    }
+
+    private var openChatProminentButton: some View {
+        Button {
+            showOpenChatSheet = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "person.3.fill")
+                    .font(.title3)
+                    .foregroundStyle(NeumorphicTheme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("オープンチャットに参加")
+                        .font(.headline)
+                        .foregroundStyle(NeumorphicTheme.textPrimary)
+                    Text("自分の空きコマのグループチャットを選んで参加")
+                        .font(.caption)
+                        .foregroundStyle(NeumorphicTheme.textSecondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(NeumorphicTheme.textSecondary)
+            }
+            .padding(16)
+            .neumorphicConvex(cornerRadius: 18, padding: 0)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+        .padding(.bottom, 8)
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "person.2.slash")
+                .font(.system(size: 48))
+                .foregroundStyle(NeumorphicTheme.textSecondary.opacity(0.6))
+            Text("募集がありません")
+                .font(.headline)
+                .foregroundStyle(NeumorphicTheme.textPrimary)
+            Text(emptyDescription)
+                .font(.subheadline)
+                .foregroundStyle(NeumorphicTheme.textSecondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(32)
+        .frame(maxHeight: .infinity)
+    }
+
+    private var emptyDescription: String {
+        if genreFilter != nil {
+            return "ジャンルフィルターを変更するか、条件に合う募集を待ちましょう。"
+        }
+        return "まだ募集が投稿されていません。"
+    }
+}
