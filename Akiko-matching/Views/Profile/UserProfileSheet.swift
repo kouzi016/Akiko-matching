@@ -14,6 +14,33 @@ struct UserProfileSheet: View {
     
     var body: some View {
         NavigationStack {
+            VStack {
+                if isLoading {
+                    ProgressView()
+                        .scaleEffect(1.5)
+                } else if let errorMessage = errorMessage {
+                    ContentUnavailableView(
+                        "エラー",
+                        systemImage: "exclamationmark.triangle",
+                        description: Text(errorMessage)
+                    )
+                } else if let profile = profile {
+                    ScrollView {
+                        VStack(spacing: 24) {
+                            UserAvatarView(imageFilename: profile.profileImageFilename, name: profile.nickname, size: 100)
+                                .padding(.top, 24)
+                            
+                            VStack(spacing: 8) {
+                                Text(profile.nickname)
+                                    .font(.title2.bold())
+                                    .foregroundStyle(NeumorphicTheme.textPrimary)
+                            }
+                            
+                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
+                                profileBadge(icon: "building.columns.fill", label: "学部", value: profile.department)
+                                if let academicYear = profile.academicYear {
+                                    profileBadge(icon: "graduationcap.fill", label: "学年", value: academicYear.rawValue)
+                                }
                                 if let campus = profile.campus {
                                     profileBadge(icon: "map.fill", label: "キャンパス", value: campus.rawValue)
                                 }
