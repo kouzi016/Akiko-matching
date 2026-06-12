@@ -28,11 +28,10 @@ struct EventCardView: View {
                             Text(event.hostName)
                                 .font(.headline)
                                 .foregroundStyle(NeumorphicTheme.textPrimary)
-                            HStack(spacing: 4) {
+                            HStack(alignment: .top, spacing: 4) {
                                 Text(event.hostDepartment)
                                     .font(.caption)
                                     .foregroundStyle(NeumorphicTheme.textSecondary)
-                                    .lineLimit(1)
                                 if let mbti = event.hostMBTI {
                                     let isMatch = mbti.isHighlyCompatible(with: store.profile.mbti)
                                     if isMatch {
