@@ -31,24 +31,11 @@ struct MainTabView: View {
 
     @Environment(AppStore.self) private var store
     @State private var isShowingCreate = false
-    @State private var selectedTab = 0
-
-    var tabSelection: Binding<Int> {
-        Binding(
-            get: { self.selectedTab },
-            set: { newValue in
-                if newValue == 2 {
-                    isShowingCreate = true
-                } else {
-                    self.selectedTab = newValue
-                }
-            }
-        )
-    }
 
     var body: some View {
+        @Bindable var bindableStore = store
         ZStack(alignment: .bottom) {
-            TabView(selection: tabSelection) {
+            TabView(selection: $bindableStore.selectedTab) {
                 HomeView()
                     .tabItem {
                         Label("ホーム", systemImage: "house.fill")
@@ -61,9 +48,9 @@ struct MainTabView: View {
                     }
                     .tag(1)
 
-                Color.clear
+                MapTabView()
                     .tabItem {
-                        EmptyView()
+                        Label("マップ", systemImage: "map.fill")
                     }
                     .tag(2)
 
@@ -82,25 +69,32 @@ struct MainTabView: View {
             }
             .tint(NeumorphicTheme.accent)
 
-            if !store.isTabBarHidden {
-                Button {
-                    isShowingCreate = true
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 26, weight: .bold))
-                        .foregroundColor(.white)
-                        .frame(width: 64, height: 64)
-                        .background(
-                            LinearGradient(
-                                gradient: Gradient(colors: [NeumorphicTheme.accent.opacity(0.8), NeumorphicTheme.accent]),
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .clipShape(Circle())
-                        .shadow(color: NeumorphicTheme.accent.opacity(0.5), radius: 8, x: 0, y: 4)
+            if !store.isTabBarHidden && store.selectedTab != 2 {
+                VStack {
+                    Spacer()
+                    HStack {
+                        Spacer()
+                        Button {
+                            isShowingCreate = true
+                        } label: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 26, weight: .bold))
+                                .foregroundColor(.white)
+                                .frame(width: 64, height: 64)
+                                .background(
+                                    LinearGradient(
+                                        gradient: Gradient(colors: [NeumorphicTheme.accent.opacity(0.8), NeumorphicTheme.accent]),
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                                .clipShape(Circle())
+                                .shadow(color: NeumorphicTheme.accent.opacity(0.5), radius: 8, x: 0, y: 4)
+                        }
+                        .padding(.trailing, 20)
+                        .padding(.bottom, 70) // タブバーの上に浮かせる
+                    }
                 }
-                .offset(y: -5) // タブバーの中央から少し上に浮かせる
             }
         }
         .sheet(isPresented: $isShowingCreate) {
@@ -129,7 +123,7 @@ struct MainTabView: View {
                     )
                 }
                 // チャットタブに切り替え
-                selectedTab = 3
+                store.selectedTab = 3
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("ReplyChatThread"))) { notification in

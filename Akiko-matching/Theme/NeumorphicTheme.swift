@@ -18,8 +18,29 @@ enum NeumorphicTheme {
 
 struct NeumorphicScreenBackground: ViewModifier {
     func body(content: Content) -> some View {
-        content
-            .background(NeumorphicTheme.base.ignoresSafeArea())
+        ZStack {
+            // ベース背景
+            Color(red: 0.95, green: 0.97, blue: 1.0)
+                .ignoresSafeArea()
+            
+            // オーロラ効果のぼかし円
+            GeometryReader { geometry in
+                Circle()
+                    .fill(Color(red: 0.75, green: 0.85, blue: 0.95))
+                    .frame(width: geometry.size.width * 0.8)
+                    .position(x: geometry.size.width * 0.2, y: geometry.size.height * 0.2)
+                    .blur(radius: 60)
+                
+                Circle()
+                    .fill(Color(red: 0.85, green: 0.80, blue: 0.95))
+                    .frame(width: geometry.size.width * 0.7)
+                    .position(x: geometry.size.width * 0.8, y: geometry.size.height * 0.7)
+                    .blur(radius: 60)
+            }
+            .ignoresSafeArea()
+            
+            content
+        }
     }
 }
 
@@ -29,7 +50,7 @@ extension View {
     }
 }
 
-// MARK: - 凸（カード・ボタン）
+// MARK: - 浮遊ガラス（カード・ボタン）
 
 struct NeumorphicConvexStyle: ViewModifier {
     var cornerRadius: CGFloat = 16
@@ -40,14 +61,17 @@ struct NeumorphicConvexStyle: ViewModifier {
             .padding(padding)
             .background(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(NeumorphicTheme.base)
-                    .shadow(color: NeumorphicTheme.highlight, radius: 6, x: -5, y: -5)
-                    .shadow(color: NeumorphicTheme.shadow, radius: 6, x: 5, y: 5)
+                    .fill(.ultraThinMaterial)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .stroke(Color.white.opacity(0.4), lineWidth: 1)
+                    )
+                    .shadow(color: Color.black.opacity(0.08), radius: 10, x: 0, y: 5)
             )
     }
 }
 
-// MARK: - 凹（選択中・入力欄）
+// MARK: - インセットガラス（選択中・入力欄）
 
 struct NeumorphicConcaveStyle: ViewModifier {
     var cornerRadius: CGFloat = 12
@@ -57,24 +81,17 @@ struct NeumorphicConcaveStyle: ViewModifier {
         content
             .background(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(isActive ? NeumorphicTheme.baseDark : NeumorphicTheme.base)
+                    .fill(Color.white.opacity(isActive ? 0.15 : 0.05))
+                    .background(
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(.ultraThinMaterial)
+                    )
                     .overlay(
                         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .stroke(
-                                LinearGradient(
-                                    colors: [
-                                        NeumorphicTheme.shadow.opacity(isActive ? 0.35 : 0),
-                                        NeumorphicTheme.highlight.opacity(isActive ? 0.5 : 0)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: isActive ? 1.5 : 0
-                            )
+                            .stroke(Color.white.opacity(isActive ? 0.6 : 0.2), lineWidth: isActive ? 1.5 : 1)
                     )
-                    .shadow(color: NeumorphicTheme.shadow.opacity(isActive ? 0.25 : 0), radius: 3, x: 2, y: 2)
-                    .shadow(color: NeumorphicTheme.highlight.opacity(isActive ? 0.4 : 0), radius: 3, x: -2, y: -2)
             )
+            .shadow(color: Color.black.opacity(0.05), radius: 5, x: 0, y: 2)
     }
 }
 

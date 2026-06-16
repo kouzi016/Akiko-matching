@@ -249,6 +249,11 @@ struct MatchEvent: Identifiable, Codable, Hashable {
     let createdAt: Date
     var eventDate: Date? = nil
     var expireAt: Date? = nil
+    
+    // 場所情報
+    var locationName: String? = nil
+    var latitude: Double? = nil
+    var longitude: Double? = nil
 
     var isFull: Bool {
         currentParticipants >= maxParticipants

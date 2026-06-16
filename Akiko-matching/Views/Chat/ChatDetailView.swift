@@ -8,6 +8,7 @@ struct ChatDetailView: View {
     @State private var draftText = ""
     @State private var selectedUserID: String?
     @State private var showingLeaveAlert = false
+    @State private var showingEventInfo = false
 
     private var thread: ChatThread? {
         store.thread(with: threadID)
@@ -53,15 +54,25 @@ struct ChatDetailView: View {
                         }
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        Menu {
-                            Button(role: .destructive) {
-                                showingLeaveAlert = true
-                            } label: {
-                                Label("退会する", systemImage: "rectangle.portrait.and.arrow.right")
+                        HStack(spacing: 16) {
+                            if thread.kind == .eventGroup {
+                                Button {
+                                    showingEventInfo = true
+                                } label: {
+                                    Image(systemName: "info.circle")
+                                        .foregroundStyle(NeumorphicTheme.textPrimary)
+                                }
                             }
-                        } label: {
-                            Image(systemName: "ellipsis.circle")
-                                .foregroundStyle(NeumorphicTheme.textPrimary)
+                            Menu {
+                                Button(role: .destructive) {
+                                    showingLeaveAlert = true
+                                } label: {
+                                    Label("退会する", systemImage: "rectangle.portrait.and.arrow.right")
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis.circle")
+                                    .foregroundStyle(NeumorphicTheme.textPrimary)
+                            }
                         }
                     }
                 }
@@ -80,6 +91,37 @@ struct ChatDetailView: View {
                     set: { selectedUserID = $0?.id }
                 )) { identifiable in
                     UserProfileSheet(uid: identifiable.id)
+                }
+                .sheet(isPresented: $showingEventInfo) {
+                    if let eventId = thread.eventId, let event = store.allEvents.first(where: { $0.id == eventId }) {
+                        NavigationStack {
+                            ScrollView {
+                                EventCardView(event: event) {
+                                    showingEventInfo = false
+                                }
+                                .padding(20)
+                            }
+                            .neumorphicScreen()
+                            .navigationTitle("募集詳細")
+                            .navigationBarTitleDisplayMode(.inline)
+                            .toolbar {
+                                ToolbarItem(placement: .topBarTrailing) {
+                                    Button("閉じる") {
+                                        showingEventInfo = false
+                                    }
+                                }
+                            }
+                            .toolbarColorScheme(.light, for: .navigationBar)
+                        }
+                        .presentationDetents([.medium, .large])
+                        .onChange(of: store.selectedTab) { _, newValue in
+                            if newValue == 2 {
+                                // もしマップへ飛ぶボタンが押されたら、シートを閉じて元の画面もマップに切り替わるようにする
+                                showingEventInfo = false
+                                dismiss()
+                            }
+                        }
+                    }
                 }
             } else {
                 ZStack {

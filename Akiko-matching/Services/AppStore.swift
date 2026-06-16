@@ -59,6 +59,12 @@ final class AppStore {
             syncBlocksToFirestore()
         }
     }
+    
+    // Navigation State
+    var selectedTab: Int = 0
+    var selectedMapLat: Double? = nil
+    var selectedMapLon: Double? = nil
+    
     private(set) var blockedByIDs: Set<String> = []
 
     var lastReadAt: [UUID: Date] {
@@ -372,7 +378,18 @@ final class AppStore {
 
     // MARK: - 募集投稿
 
-    func postEvent(eventDate: Date?, weekday: Weekday, periods: [Int], genres: [EventGenre], description: String, maxParticipants: Int, isGuerrilla: Bool) {
+    func postEvent(
+        eventDate: Date?,
+        weekday: Weekday,
+        periods: [Int],
+        genres: [EventGenre],
+        description: String,
+        maxParticipants: Int,
+        isGuerrilla: Bool,
+        locationName: String? = nil,
+        latitude: Double? = nil,
+        longitude: Double? = nil
+    ) {
         var expireAt: Date?
         if let eventDate = eventDate {
             // イベント日の23:59:59を期限とする
@@ -398,10 +415,14 @@ final class AppStore {
             description: description,
             maxParticipants: maxParticipants,
             currentParticipants: 1,
+            participantIDs: [uid],
             isGuerrilla: isGuerrilla,
             createdAt: Date(),
             eventDate: eventDate,
-            expireAt: expireAt
+            expireAt: expireAt,
+            locationName: locationName,
+            latitude: latitude,
+            longitude: longitude
         )
         
         FirestoreManager.shared.postEvent(event) { error in

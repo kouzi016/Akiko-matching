@@ -5,6 +5,9 @@ struct CreateEventView: View {
     @Environment(\.dismiss) private var dismiss
 
     var editEvent: MatchEvent? // 追加: 編集モード用
+    var initialLocationName: String?
+    var initialLatitude: Double?
+    var initialLongitude: Double?
 
     @State private var isToday = true
     @State private var selectedDate = Date()
@@ -15,6 +18,12 @@ struct CreateEventView: View {
     @State private var maxParticipants = 2
     @State private var isGuerrilla = false
     @State private var didPost = false
+    
+    // 場所
+    @State private var locationName: String?
+    @State private var latitude: Double?
+    @State private var longitude: Double?
+    @State private var showingPlaceSearch = false
 
     private let periods = Array(1...5)
 
@@ -25,6 +34,7 @@ struct CreateEventView: View {
                     slotSection
                     participantSection
                     genreSection
+                    locationSection
                     descriptionSection
 
                     NeumorphicButton(
@@ -60,7 +70,15 @@ struct CreateEventView: View {
                     selectedGenres = Set(editEvent.genres)
                     descriptionText = editEvent.description
                     maxParticipants = editEvent.maxParticipants
+                    locationName = editEvent.locationName
+                    latitude = editEvent.latitude
+                    longitude = editEvent.longitude
                 } else {
+                    if let locName = initialLocationName {
+                        locationName = locName
+                        latitude = initialLatitude
+                        longitude = initialLongitude
+                    }
                     if let today = Weekday.from() {
                         selectedWeekday = today
                     }
@@ -80,6 +98,13 @@ struct CreateEventView: View {
                     let sorted = Array(selectedPeriods).sorted()
                     let strings = sorted.map { "\($0)限" }.joined(separator: "・")
                     Text("\(selectedWeekday.fullName) \(strings)の募集を公開しました。")
+                }
+            }
+            .sheet(isPresented: $showingPlaceSearch) {
+                PlaceSearchView(mode: .selection) { name, lat, lon in
+                    self.locationName = name
+                    self.latitude = lat
+                    self.longitude = lon
                 }
             }
         }
@@ -175,7 +200,7 @@ struct CreateEventView: View {
                             .font(.caption)
                             .foregroundStyle(NeumorphicTheme.textSecondary)
                     } else {
-                        Label("凹み＋緑 = 登録済みの空きコマ", systemImage: "checkmark.circle.fill")
+                        Label("緑色 = 登録済みの空きコマ", systemImage: "checkmark.circle.fill")
                             .font(.caption)
                             .foregroundStyle(NeumorphicTheme.freeSlot)
                     }
@@ -235,20 +260,69 @@ struct CreateEventView: View {
 
     private var genreSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            NeumorphicSectionHeader(title: "ジャンル", subtitle: "1つ以上選択")
+            NeumorphicSectionHeader(title: "ジャンル")
+            
+            VStack(spacing: 12) {
+                ForEach(EventGenre.allCases) { genre in
+                    GenreToggleRow(
+                        genre: genre,
+                        isOn: selectedGenres.contains(genre),
+                        action: {
+                            if selectedGenres.contains(genre) {
+                                selectedGenres.remove(genre)
+                            } else {
+                                selectedGenres.insert(genre)
+                            }
+                        }
+                    )
+                }
+            }
+        }
+        .padding(18)
+        .neumorphicConvex(cornerRadius: 20, padding: 0)
+    }
 
-            ForEach(EventGenre.allCases) { genre in
-                GenreToggleRow(
-                    genre: genre,
-                    isOn: selectedGenres.contains(genre)
-                ) {
-                    if selectedGenres.contains(genre) {
-                        selectedGenres.remove(genre)
-                    } else {
-                        selectedGenres.insert(genre)
+    private var locationSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                NeumorphicSectionHeader(title: "場所（任意）")
+                Spacer()
+                if locationName != nil {
+                    Button(action: {
+                        locationName = nil
+                        latitude = nil
+                        longitude = nil
+                    }) {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
+            
+            Button(action: {
+                showingPlaceSearch = true
+            }) {
+                HStack {
+                    Image(systemName: "mappin.and.ellipse")
+                        .foregroundStyle(NeumorphicTheme.accent)
+                    
+                    if let locName = locationName {
+                        Text(locName)
+                            .foregroundStyle(NeumorphicTheme.textPrimary)
+                    } else {
+                        Text("場所を追加する...")
+                            .foregroundStyle(NeumorphicTheme.textSecondary)
+                    }
+                    
+                    Spacer()
+                    
+                    Image(systemName: "chevron.right")
+                        .foregroundStyle(NeumorphicTheme.textSecondary)
+                }
+                .padding(16)
+                .neumorphicConcave(cornerRadius: 16, isActive: false)
+            }
+            .buttonStyle(.plain)
         }
         .padding(18)
         .neumorphicConvex(cornerRadius: 20, padding: 0)
@@ -312,6 +386,10 @@ struct CreateEventView: View {
                 updated.expireAt = calendar.date(bySettingHour: 23, minute: 59, second: 59, of: eventDate)
             }
             
+            updated.locationName = locationName
+            updated.latitude = latitude
+            updated.longitude = longitude
+            
             FirestoreManager.shared.updateEvent(updated) { error in
                 if let error = error {
                     print("Error updating event: \(error)")
@@ -325,7 +403,10 @@ struct CreateEventView: View {
                 genres: Array(selectedGenres),
                 description: descriptionText.trimmingCharacters(in: .whitespacesAndNewlines),
                 maxParticipants: maxParticipants,
-                isGuerrilla: isGuerrilla
+                isGuerrilla: isGuerrilla,
+                locationName: locationName,
+                latitude: latitude,
+                longitude: longitude
             )
         }
         didPost = true

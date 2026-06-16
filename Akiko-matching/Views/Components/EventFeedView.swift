@@ -138,9 +138,10 @@ struct EventFeedView: View {
                         .frame(width: 300) // 横スクロール用に幅を固定
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 24)
                 .padding(.vertical, 16)
             }
+            .scrollClipDisabled()
         }
     }
 

@@ -3,6 +3,7 @@ import FirebaseAuth
 
 struct EventCardView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.openURL) private var openURL
     let event: MatchEvent
     var onJoin: () -> Void
 
@@ -29,11 +30,6 @@ struct EventCardView: View {
                                 .font(.headline)
                                 .foregroundStyle(NeumorphicTheme.textPrimary)
                             HStack(alignment: .top, spacing: 4) {
-                                Text(event.hostDepartment)
-                                    .font(.caption)
-                                    .foregroundStyle(NeumorphicTheme.textSecondary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
                                 if let mbti = event.hostMBTI {
                                     let isMatch = mbti.isHighlyCompatible(with: store.profile.mbti)
                                     if isMatch {
@@ -86,31 +82,70 @@ struct EventCardView: View {
                         }
                     }
 
-                    Text(event.scheduleLabel)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(NeumorphicTheme.accent)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .neumorphicConcave(cornerRadius: 10, isActive: false)
+                    if !event.isGuerrilla {
+                        Text(event.scheduleLabel)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(NeumorphicTheme.accent)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .neumorphicConcave(cornerRadius: 10, isActive: false)
+                    }
                 }
             }
 
             HStack(spacing: 6) {
-                ForEach(event.genres) { genre in
-                    Label(genre.rawValue, systemImage: genre.icon)
-                        .font(.caption2)
-                        .foregroundStyle(NeumorphicTheme.textSecondary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .neumorphicConcave(cornerRadius: 8, isActive: false)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(event.genres) { genre in
+                            Label(genre.rawValue, systemImage: genre.icon)
+                                .font(.caption2)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .foregroundStyle(NeumorphicTheme.textSecondary)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .neumorphicConcave(cornerRadius: 8, isActive: false)
+                        }
+                    }
                 }
                 
-                Spacer()
+                Spacer(minLength: 4)
                 
                 // 参加人数
                 Text("\(event.currentParticipants) / \(event.maxParticipants) 人")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(event.isFull ? .red : NeumorphicTheme.textSecondary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            
+            if let locName = event.locationName {
+                HStack(spacing: 8) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "mappin.and.ellipse")
+                            .foregroundStyle(NeumorphicTheme.accent)
+                        Text(locName)
+                            .font(.caption)
+                            .foregroundStyle(NeumorphicTheme.textPrimary)
+                    }
+                    
+                    if let lat = event.latitude, let lon = event.longitude {
+                        Button {
+                            if let url = URL(string: "maps://?q=\(lat),\(lon)") {
+                                openURL(url)
+                            }
+                        } label: {
+                            Text("マップで見る")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(NeumorphicTheme.accent)
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
             }
 
             Text(event.description)
