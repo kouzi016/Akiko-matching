@@ -19,12 +19,14 @@ struct ChatFilterBar: View {
                             Group {
                                 if isSelected {
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(NeumorphicTheme.accent)
+                                        .fill(NeumorphicTheme.chat)
                                 } else {
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(NeumorphicTheme.base)
-                                        .shadow(color: NeumorphicTheme.highlight, radius: 4, x: -3, y: -3)
-                                        .shadow(color: NeumorphicTheme.shadow, radius: 4, x: 3, y: 3)
+                                        .fill(NeumorphicTheme.surface)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                .stroke(NeumorphicTheme.baseDark, lineWidth: 1)
+                                        )
                                 }
                             }
                         )

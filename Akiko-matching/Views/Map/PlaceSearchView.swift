@@ -198,10 +198,10 @@ struct PlaceSearchView: View {
                     VStack(spacing: 12) {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 12) {
+                                quickSearchButton(title: "キャンパス", icon: "graduationcap.fill")
                                 quickSearchButton(title: "カフェ", icon: "cup.and.saucer.fill")
                                 quickSearchButton(title: "レストラン", icon: "fork.knife")
                                 quickSearchButton(title: "公園", icon: "leaf.fill")
-                                quickSearchButton(title: "キャンパス", icon: "graduationcap.fill")
                             }
                             .padding(.horizontal, 20)
                         }

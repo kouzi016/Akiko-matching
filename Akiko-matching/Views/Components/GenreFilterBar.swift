@@ -53,19 +53,14 @@ private struct FilterChip: View {
     private var chipBackground: some View {
         if isSelected {
             Capsule()
-                .fill(
-                    LinearGradient(
-                        colors: [NeumorphicTheme.accentSoft, NeumorphicTheme.accent],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .shadow(color: NeumorphicTheme.shadow.opacity(0.3), radius: 3, x: 2, y: 2)
+                .fill(NeumorphicTheme.accent)
         } else {
             Capsule()
-                .fill(NeumorphicTheme.base)
-                .shadow(color: NeumorphicTheme.highlight, radius: 4, x: -3, y: -3)
-                .shadow(color: NeumorphicTheme.shadow, radius: 4, x: 3, y: 3)
+                .fill(NeumorphicTheme.surface)
+                .overlay(
+                    Capsule()
+                        .stroke(NeumorphicTheme.baseDark, lineWidth: 1)
+                )
         }
     }
 }

@@ -3,12 +3,21 @@ import FirebaseAuth
 
 struct MyPageView: View {
     @Environment(AppStore.self) private var store
+    @State private var selectedThread: ChatThread?
+
+    private var myEvents: [MatchEvent] {
+        let uid = Auth.auth().currentUser?.uid ?? AppStore.localUserId
+        return store.firestoreEvents
+            .filter { $0.hostId == uid }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
                     profileLinkCard
+                    myPostsSection
 
                     timetableSection
                 }
@@ -25,6 +34,9 @@ struct MyPageView: View {
                             .foregroundStyle(NeumorphicTheme.textSecondary)
                     }
                 }
+            }
+            .navigationDestination(item: $selectedThread) { thread in
+                ChatDetailView(threadID: thread.id)
             }
         }
     }
@@ -57,6 +69,57 @@ struct MyPageView: View {
             .neumorphicConvex(cornerRadius: 18, padding: 0)
         }
         .buttonStyle(.plain)
+    }
+
+    // MARK: - 自分の投稿
+
+    private var myPostsSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                NeumorphicSectionHeader(
+                    title: "自分の投稿",
+                    subtitle: myEvents.isEmpty ? "投稿するとここから確認・編集できます" : "\(myEvents.count)件の募集中"
+                )
+
+                Spacer()
+            }
+
+            if myEvents.isEmpty {
+                HStack(spacing: 12) {
+                    Image(systemName: "square.and.pencil")
+                        .font(.headline)
+                        .foregroundStyle(NeumorphicTheme.accent)
+                        .frame(width: 36, height: 36)
+                        .background(NeumorphicTheme.accent.opacity(0.10))
+                        .clipShape(Circle())
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("まだ投稿がありません")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(NeumorphicTheme.textPrimary)
+                        Text("右下の+から募集を作れます")
+                            .font(.caption)
+                            .foregroundStyle(NeumorphicTheme.textSecondary)
+                    }
+
+                    Spacer()
+                }
+                .padding(14)
+                .neumorphicConvex(cornerRadius: 14, padding: 0)
+            } else {
+                LazyVStack(spacing: 12) {
+                    ForEach(myEvents) { event in
+                        EventCardView(event: event) {
+                            store.joinEventChat(for: event) { thread in
+                                if let thread {
+                                    selectedThread = thread
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - 空きコマ

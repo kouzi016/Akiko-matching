@@ -18,6 +18,8 @@ struct CreateEventView: View {
     @State private var maxParticipants = 2
     @State private var isGuerrilla = false
     @State private var didPost = false
+    @State private var isSubmitting = false
+    @State private var errorMessage: String?
     
     // 場所
     @State private var locationName: String?
@@ -32,22 +34,22 @@ struct CreateEventView: View {
             ScrollView {
                 VStack(spacing: 20) {
                     slotSection
-                    participantSection
-                    genreSection
-                    locationSection
                     descriptionSection
+                    locationSection
+                    genreSection
+                    participantSection
 
                     NeumorphicButton(
-                        title: editEvent != nil ? "募集を更新する" : "募集を投稿する",
+                        title: submitButtonTitle,
                         systemImage: "paperplane.fill",
-                        isDisabled: !canPost,
+                        isDisabled: !canPost || isSubmitting,
                         action: postEvent
                     )
                 }
                 .padding(20)
             }
             .neumorphicScreen()
-            .navigationTitle(editEvent != nil ? "募集を編集" : "募集する")
+            .navigationTitle(editEvent != nil ? "募集を編集" : "募集を投稿")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.light, for: .navigationBar)
             .toolbar {
@@ -100,6 +102,14 @@ struct CreateEventView: View {
                     Text("\(selectedWeekday.fullName) \(strings)の募集を公開しました。")
                 }
             }
+            .alert("保存できませんでした", isPresented: Binding(
+                get: { errorMessage != nil },
+                set: { if !$0 { errorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(errorMessage ?? "時間をおいてもう一度お試しください。")
+            }
             .sheet(isPresented: $showingPlaceSearch) {
                 PlaceSearchView(mode: .selection) { name, lat, lon in
                     self.locationName = name
@@ -115,7 +125,7 @@ struct CreateEventView: View {
     private var slotSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                NeumorphicSectionHeader(title: isGuerrilla ? "ゲリラ募集" : "対象の空きコマ")
+                NeumorphicSectionHeader(title: isGuerrilla ? "今すぐ募集" : "いつ空いてる？")
                 Spacer()
                 Toggle("今すぐ!", isOn: $isGuerrilla)
                     .tint(NeumorphicTheme.accent)
@@ -123,9 +133,9 @@ struct CreateEventView: View {
             }
 
             if isGuerrilla {
-                Text("「今から1時間だけひま！」という突発的なゲリラステータスを発動します。タイムラインの最上部に目立つように表示されます。")
+                Text("今から1時間だけ表示されます。")
                     .font(.caption)
-                    .foregroundStyle(NeumorphicTheme.accent)
+                    .foregroundStyle(NeumorphicTheme.warning)
                     .padding(.bottom, 4)
             } else {
                 VStack(alignment: .leading, spacing: 16) {
@@ -147,7 +157,6 @@ struct CreateEventView: View {
                                 .background(
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                                         .fill(isToday ? NeumorphicTheme.accent : NeumorphicTheme.base)
-                                        .shadow(color: NeumorphicTheme.shadow.opacity(0.15), radius: 2, x: 1, y: 1)
                                 )
                         }
                         .buttonStyle(.plain)
@@ -163,7 +172,6 @@ struct CreateEventView: View {
                                 .background(
                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                                         .fill(!isToday ? NeumorphicTheme.accent : NeumorphicTheme.base)
-                                        .shadow(color: NeumorphicTheme.shadow.opacity(0.15), radius: 2, x: 1, y: 1)
                                 )
                         }
                         .buttonStyle(.plain)
@@ -213,7 +221,7 @@ struct CreateEventView: View {
 
     private var participantSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            NeumorphicSectionHeader(title: "募集人数", subtitle: "最大何人まで募集するか")
+            NeumorphicSectionHeader(title: "人数", subtitle: "自分を含めた最大人数")
 
             Stepper(value: $maxParticipants, in: 2...10) {
                 Text("最大 \(maxParticipants) 人")
@@ -260,7 +268,7 @@ struct CreateEventView: View {
 
     private var genreSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            NeumorphicSectionHeader(title: "ジャンル")
+            NeumorphicSectionHeader(title: "ジャンル", subtitle: "複数選択できます")
             
             VStack(spacing: 12) {
                 ForEach(EventGenre.allCases) { genre in
@@ -285,7 +293,7 @@ struct CreateEventView: View {
     private var locationSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                NeumorphicSectionHeader(title: "場所（任意）")
+                NeumorphicSectionHeader(title: "場所", subtitle: "任意")
                 Spacer()
                 if locationName != nil {
                     Button(action: {
@@ -330,7 +338,7 @@ struct CreateEventView: View {
 
     private var descriptionSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            NeumorphicSectionHeader(title: "ひとこと（詳細）")
+            NeumorphicSectionHeader(title: "何をする？", subtitle: "募集の内容を自分の言葉で書きます")
             NeumorphicTextField(
                 placeholder: "例：〇〇カフェに一緒に行ける人",
                 text: $descriptionText,
@@ -343,9 +351,16 @@ struct CreateEventView: View {
     }
 
     private var canPost: Bool {
-        !selectedPeriods.isEmpty &&
+        (isGuerrilla || !selectedPeriods.isEmpty) &&
         !selectedGenres.isEmpty &&
         !descriptionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var submitButtonTitle: String {
+        if isSubmitting {
+            return editEvent != nil ? "更新中..." : "投稿中..."
+        }
+        return editEvent != nil ? "更新する" : "投稿する"
     }
 
     private func syncPeriodToFreeSlot(for weekday: Weekday) {
@@ -366,6 +381,10 @@ struct CreateEventView: View {
     }
 
     private func postEvent() {
+        guard !isSubmitting else { return }
+        isSubmitting = true
+        errorMessage = nil
+
         if let edit = editEvent {
             var updated = edit
             updated.isGuerrilla = isGuerrilla
@@ -373,15 +392,17 @@ struct CreateEventView: View {
             updated.weekday = selectedWeekday
             
             let sortedPeriods = Array(selectedPeriods).sorted()
-            updated.period = sortedPeriods.first ?? 1
-            updated.periods = sortedPeriods
+            updated.period = isGuerrilla ? 1 : (sortedPeriods.first ?? 1)
+            updated.periods = isGuerrilla ? [] : sortedPeriods
             
             updated.genres = Array(selectedGenres)
             updated.description = descriptionText.trimmingCharacters(in: .whitespacesAndNewlines)
             updated.maxParticipants = maxParticipants
             updated.currentParticipants = min(edit.currentParticipants, maxParticipants)
             
-            if let eventDate = updated.eventDate {
+            if isGuerrilla {
+                updated.expireAt = Date().addingTimeInterval(60 * 60)
+            } else if let eventDate = updated.eventDate {
                 let calendar = Calendar.current
                 updated.expireAt = calendar.date(bySettingHour: 23, minute: 59, second: 59, of: eventDate)
             }
@@ -391,15 +412,19 @@ struct CreateEventView: View {
             updated.longitude = longitude
             
             FirestoreManager.shared.updateEvent(updated) { error in
+                isSubmitting = false
                 if let error = error {
                     print("Error updating event: \(error)")
+                    errorMessage = error.localizedDescription
+                    return
                 }
+                didPost = true
             }
         } else {
             store.postEvent(
                 eventDate: isGuerrilla ? Date() : selectedDate,
                 weekday: selectedWeekday,
-                periods: Array(selectedPeriods).sorted(),
+                periods: isGuerrilla ? [] : Array(selectedPeriods).sorted(),
                 genres: Array(selectedGenres),
                 description: descriptionText.trimmingCharacters(in: .whitespacesAndNewlines),
                 maxParticipants: maxParticipants,
@@ -407,9 +432,15 @@ struct CreateEventView: View {
                 locationName: locationName,
                 latitude: latitude,
                 longitude: longitude
-            )
+            ) { error in
+                isSubmitting = false
+                if let error = error {
+                    errorMessage = error.localizedDescription
+                    return
+                }
+                didPost = true
+            }
         }
-        didPost = true
     }
 }
 
@@ -450,8 +481,8 @@ private struct PeriodPickerRow: View {
                 let isSelected = selectedPeriods.contains(period)
 
                 Button {
-                    if isSelected {
-                        selectedPeriods.remove(period)
+                        if isSelected {
+                            selectedPeriods.remove(period)
                     } else {
                         if selectedPeriods.isEmpty {
                             selectedPeriods.insert(period)
@@ -487,21 +518,20 @@ private struct PeriodPickerRow: View {
         if isSelected {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(isFree ? NeumorphicTheme.freeSlot : NeumorphicTheme.accent)
-                .shadow(color: NeumorphicTheme.shadow.opacity(0.25), radius: 3, x: 2, y: 2)
         } else if isFree {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(NeumorphicTheme.baseDark)
+                .fill(NeumorphicTheme.freeSlot.opacity(0.08))
                 .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .stroke(NeumorphicTheme.freeSlot.opacity(0.6), lineWidth: 1.5)
                 )
-                .shadow(color: NeumorphicTheme.shadow.opacity(0.15), radius: 2, x: 1, y: 1)
-                .shadow(color: NeumorphicTheme.highlight.opacity(0.3), radius: 2, x: -1, y: -1)
         } else {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(NeumorphicTheme.base)
-                .shadow(color: NeumorphicTheme.highlight, radius: 4, x: -3, y: -3)
-                .shadow(color: NeumorphicTheme.shadow, radius: 4, x: 3, y: 3)
+                .fill(NeumorphicTheme.surface)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(NeumorphicTheme.baseDark, lineWidth: 1)
+                )
         }
     }
 

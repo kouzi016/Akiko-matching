@@ -64,15 +64,11 @@ private struct TimetableCell: View {
     private var cellContent: some View {
             ZStack {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(NeumorphicTheme.base)
+                    .fill(isOn ? NeumorphicTheme.freeSlot.opacity(0.10) : NeumorphicTheme.surface)
                     .frame(height: 48)
                     .modifier(CellShadowModifier(isOn: isOn))
 
                 if isOn {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(NeumorphicTheme.freeSlot.opacity(0.25))
-                        .frame(height: 48)
-
                     Image(systemName: "checkmark")
                         .font(.caption.weight(.bold))
                         .foregroundStyle(NeumorphicTheme.freeSlot)
@@ -90,14 +86,14 @@ private struct CellShadowModifier: ViewModifier {
             content
                 .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(NeumorphicTheme.freeSlot.opacity(0.5), lineWidth: 1)
+                        .stroke(NeumorphicTheme.freeSlot.opacity(0.55), lineWidth: 1.5)
                 )
-                .shadow(color: NeumorphicTheme.shadow.opacity(0.2), radius: 2, x: 1, y: 1)
-                .shadow(color: NeumorphicTheme.highlight.opacity(0.3), radius: 2, x: -1, y: -1)
         } else {
             content
-                .shadow(color: NeumorphicTheme.highlight, radius: 4, x: -3, y: -3)
-                .shadow(color: NeumorphicTheme.shadow, radius: 4, x: 3, y: 3)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(NeumorphicTheme.baseDark, lineWidth: 1)
+                )
         }
     }
 }

@@ -388,10 +388,13 @@ final class AppStore {
         isGuerrilla: Bool,
         locationName: String? = nil,
         latitude: Double? = nil,
-        longitude: Double? = nil
+        longitude: Double? = nil,
+        completion: @escaping (Error?) -> Void = { _ in }
     ) {
         var expireAt: Date?
-        if let eventDate = eventDate {
+        if isGuerrilla {
+            expireAt = Date().addingTimeInterval(60 * 60)
+        } else if let eventDate = eventDate {
             // イベント日の23:59:59を期限とする
             let calendar = Calendar.current
             expireAt = calendar.date(bySettingHour: 23, minute: 59, second: 59, of: eventDate)
@@ -429,6 +432,7 @@ final class AppStore {
             if let error = error {
                 print("Error posting event: \(error)")
             }
+            completion(error)
         }
     }
 
@@ -509,7 +513,7 @@ final class AppStore {
     }
 
     func sendMessage(threadID: UUID, text: String) {
-        guard let index = chatThreads.firstIndex(where: { $0.id == threadID }) else { return }
+        guard chatThreads.contains(where: { $0.id == threadID }) else { return }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
 

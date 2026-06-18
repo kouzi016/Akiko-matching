@@ -10,54 +10,86 @@ struct EventCardView: View {
     @State private var isShowingEdit = false
     @State private var showDeleteConfirm = false
     @State private var showUserProfile = false
+    @State private var errorMessage: String?
 
     private var isMyEvent: Bool {
-        let uid = Auth.auth().currentUser?.uid ?? AppStore.localUserId
-        return event.hostId == uid
+        event.hostId == currentUserId
+    }
+
+    private var currentUserId: String {
+        Auth.auth().currentUser?.uid ?? AppStore.localUserId
+    }
+
+    private var hasJoined: Bool {
+        event.participantIDs.contains(currentUserId)
+    }
+
+    private var isJoinDisabled: Bool {
+        event.isFull && !hasJoined
+    }
+
+    private var joinButtonTitle: String {
+        if hasJoined { return "チャットへ" }
+        return event.isFull ? "満員" : "参加"
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                Button(action: {
-                    showUserProfile = true
-                }) {
-                    HStack(alignment: .top, spacing: 12) {
-                        EventHostAvatarView(event: event, size: 52)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if event.isGuerrilla {
+                        Label("今から1時間", systemImage: "bolt.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(NeumorphicTheme.warning)
+                    }
 
+                    Text(event.description)
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(NeumorphicTheme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 8)
+
+                if isMyEvent {
+                    editMenu
+                }
+            }
+
+            HStack(spacing: 8) {
+                infoPill(icon: event.isGuerrilla ? "bolt.fill" : "clock.fill", text: event.scheduleLabel, color: event.isGuerrilla ? NeumorphicTheme.warning : NeumorphicTheme.accent)
+
+                if let locName = event.locationName {
+                    infoPill(icon: "mappin.and.ellipse", text: locName, color: NeumorphicTheme.map)
+                }
+
+                infoPill(icon: "person.2.fill", text: "\(event.currentParticipants)/\(event.maxParticipants)", color: event.isFull ? .red : NeumorphicTheme.textSecondary)
+            }
+            .lineLimit(1)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(event.genres) { genre in
+                        genreChip(genre)
+                    }
+                }
+            }
+
+            HStack(spacing: 12) {
+                Button {
+                    showUserProfile = true
+                } label: {
+                    HStack(spacing: 10) {
+                        EventHostAvatarView(event: event, size: 36)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(event.hostName)
-                                .font(.headline)
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(NeumorphicTheme.textPrimary)
-                            HStack(alignment: .top, spacing: 4) {
-                                if let mbti = event.hostMBTI {
-                                    let isMatch = mbti.isHighlyCompatible(with: store.profile.mbti)
-                                    if isMatch {
-                                        Text(mbti.rawValue)
-                                            .font(.caption2.weight(.bold))
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 3)
-                                            .background(
-                                                LinearGradient(colors: [NeumorphicTheme.accentSoft, NeumorphicTheme.accent], startPoint: .topLeading, endPoint: .bottomTrailing)
-                                            )
-                                            .foregroundStyle(.white)
-                                            .clipShape(Capsule())
-                                            .shadow(color: NeumorphicTheme.accent.opacity(0.5), radius: 3, x: 0, y: 0)
-                                            .lineLimit(1)
-                                            .layoutPriority(1)
-                                    } else {
-                                        Text(mbti.rawValue)
-                                            .font(.caption2.weight(.regular))
-                                            .padding(.horizontal, 4)
-                                            .padding(.vertical, 2)
-                                            .background(NeumorphicTheme.baseDark)
-                                            .foregroundStyle(NeumorphicTheme.textSecondary)
-                                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                                            .lineLimit(1)
-                                            .layoutPriority(1)
-                                    }
-                                }
-                            }
+                                .lineLimit(1)
+                            Text(event.hostDepartment)
+                                .font(.caption)
+                                .foregroundStyle(NeumorphicTheme.textSecondary)
+                                .lineLimit(1)
                         }
                     }
                 }
@@ -65,99 +97,18 @@ struct EventCardView: View {
 
                 Spacer(minLength: 8)
 
-                VStack(alignment: .trailing, spacing: 8) {
-                    if isMyEvent {
-                        Menu {
-                            Button("編集", systemImage: "pencil") {
-                                isShowingEdit = true
-                            }
-                            Button("削除", systemImage: "trash", role: .destructive) {
-                                showDeleteConfirm = true
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis")
-                                .font(.title3)
-                                .foregroundStyle(NeumorphicTheme.textSecondary)
-                                .padding(.bottom, 4)
-                        }
-                    }
-
-                    if !event.isGuerrilla {
-                        Text(event.scheduleLabel)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(NeumorphicTheme.accent)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .neumorphicConcave(cornerRadius: 10, isActive: false)
-                    }
+                if let mbti = event.hostMBTI {
+                    mbtiBadge(mbti)
                 }
-            }
 
-            HStack(spacing: 6) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(event.genres) { genre in
-                            Label(genre.rawValue, systemImage: genre.icon)
-                                .font(.caption2)
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
-                                .foregroundStyle(NeumorphicTheme.textSecondary)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .neumorphicConcave(cornerRadius: 8, isActive: false)
-                        }
-                    }
-                }
-                
-                Spacer(minLength: 4)
-                
-                // 参加人数
-                Text("\(event.currentParticipants) / \(event.maxParticipants) 人")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(event.isFull ? .red : NeumorphicTheme.textSecondary)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
+                mapButton
             }
-            
-            if let locName = event.locationName {
-                HStack(spacing: 8) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "mappin.and.ellipse")
-                            .foregroundStyle(NeumorphicTheme.accent)
-                        Text(locName)
-                            .font(.caption)
-                            .foregroundStyle(NeumorphicTheme.textPrimary)
-                    }
-                    
-                    if let lat = event.latitude, let lon = event.longitude {
-                        Button {
-                            if let url = URL(string: "maps://?q=\(lat),\(lon)") {
-                                openURL(url)
-                            }
-                        } label: {
-                            Text("マップで見る")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(NeumorphicTheme.accent)
-                                .clipShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-
-            Text(event.description)
-                .font(.body)
-                .foregroundStyle(NeumorphicTheme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
 
             if !isMyEvent {
                 Button(action: onJoin) {
                     HStack {
                         Image(systemName: "bubble.left.and.bubble.right.fill")
-                        Text(event.isFull ? "満員" : "参加")
+                        Text(joinButtonTitle)
                             .fontWeight(.semibold)
                     }
                     .font(.subheadline)
@@ -167,7 +118,7 @@ struct EventCardView: View {
                     .background(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(
-                                event.isFull ? 
+                                isJoinDisabled ?
                                 LinearGradient(colors: [.gray.opacity(0.5), .gray], startPoint: .topLeading, endPoint: .bottomTrailing) :
                                 LinearGradient(
                                     colors: [NeumorphicTheme.accentSoft, NeumorphicTheme.accent],
@@ -179,14 +130,14 @@ struct EventCardView: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .disabled(event.isFull)
+                .disabled(isJoinDisabled)
             }
         }
         .padding(16)
-        .neumorphicConvex(cornerRadius: 18, padding: 0)
+        .neumorphicConvex(cornerRadius: 14, padding: 0)
         .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(event.isGuerrilla ? NeumorphicTheme.accent : Color.clear, lineWidth: event.isGuerrilla ? 2 : 0)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(event.isGuerrilla ? NeumorphicTheme.warning.opacity(0.55) : Color.clear, lineWidth: event.isGuerrilla ? 1.5 : 0)
         )
         .sheet(isPresented: $isShowingEdit) {
             CreateEventView(editEvent: event)
@@ -197,14 +148,90 @@ struct EventCardView: View {
                 FirestoreManager.shared.deleteEvent(eventId: event.id) { error in
                     if let error = error {
                         print("Error deleting event: \(error)")
+                        errorMessage = error.localizedDescription
                     }
                 }
             }
         } message: {
             Text("この募集投稿を削除してもよろしいですか？")
         }
+        .alert("削除できませんでした", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(errorMessage ?? "時間をおいてもう一度お試しください。")
+        }
         .sheet(isPresented: $showUserProfile) {
             UserProfileSheet(uid: event.hostId)
         }
+    }
+
+    private var editMenu: some View {
+        Menu {
+            Button("編集", systemImage: "pencil") {
+                isShowingEdit = true
+            }
+            Button("削除", systemImage: "trash", role: .destructive) {
+                showDeleteConfirm = true
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.title3)
+                .foregroundStyle(NeumorphicTheme.textSecondary)
+                .frame(width: 32, height: 32)
+        }
+    }
+
+    @ViewBuilder
+    private var mapButton: some View {
+        if let lat = event.latitude, let lon = event.longitude {
+            Button {
+                if let url = URL(string: "maps://?q=\(lat),\(lon)") {
+                    openURL(url)
+                }
+            } label: {
+                Image(systemName: "map.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(NeumorphicTheme.map)
+                    .frame(width: 32, height: 32)
+                    .background(NeumorphicTheme.map.opacity(0.10))
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func infoPill(icon: String, text: String, color: Color) -> some View {
+        Label(text, systemImage: icon)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(color.opacity(0.10))
+            .clipShape(Capsule())
+    }
+
+    private func genreChip(_ genre: EventGenre) -> some View {
+        Label(genre.rawValue, systemImage: genre.icon)
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(NeumorphicTheme.textSecondary)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(NeumorphicTheme.base)
+            .clipShape(Capsule())
+    }
+
+    private func mbtiBadge(_ mbti: MBTI) -> some View {
+        let isMatch = mbti.isHighlyCompatible(with: store.profile.mbti)
+
+        return Text(mbti.rawValue)
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(isMatch ? Color.white : NeumorphicTheme.textSecondary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(isMatch ? NeumorphicTheme.accent : NeumorphicTheme.base)
+            .clipShape(Capsule())
     }
 }

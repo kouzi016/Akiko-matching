@@ -21,7 +21,7 @@ struct ChatListView: View {
                 } label: {
                     Label("オープンチャットに参加", systemImage: "person.3.fill")
                         .font(.subheadline.weight(.medium))
-                        .foregroundStyle(NeumorphicTheme.accent)
+                        .foregroundStyle(NeumorphicTheme.chat)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
                         .neumorphicConcave(cornerRadius: 12, isActive: false)
@@ -133,13 +133,11 @@ private struct ChatRowView: View {
         HStack(spacing: 14) {
             ZStack {
                 Circle()
-                    .fill(NeumorphicTheme.base)
+                    .fill((thread.kind == .group ? NeumorphicTheme.freeSlot : NeumorphicTheme.chat).opacity(0.10))
                     .frame(width: 52, height: 52)
-                    .shadow(color: NeumorphicTheme.highlight, radius: 4, x: -3, y: -3)
-                    .shadow(color: NeumorphicTheme.shadow, radius: 4, x: 3, y: 3)
                 Image(systemName: thread.iconName)
                     .font(.headline)
-                    .foregroundStyle(NeumorphicTheme.accent)
+                    .foregroundStyle(thread.kind == .group ? NeumorphicTheme.freeSlot : NeumorphicTheme.chat)
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -156,7 +154,7 @@ private struct ChatRowView: View {
 
                 Text(thread.kind == .group ? "空きコマ" : "募集")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(thread.kind == .group ? NeumorphicTheme.freeSlot : NeumorphicTheme.accent)
+                    .foregroundStyle(thread.kind == .group ? NeumorphicTheme.freeSlot : NeumorphicTheme.chat)
 
                 Text(chatSubtitle(for: thread))
                     .font(.caption)

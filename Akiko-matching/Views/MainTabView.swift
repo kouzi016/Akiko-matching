@@ -4,7 +4,7 @@ struct MainTabView: View {
     init() {
         let appearance = UITabBarAppearance()
         appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = UIColor(NeumorphicTheme.base)
+        appearance.backgroundColor = UIColor(NeumorphicTheme.surface)
 
         appearance.stackedLayoutAppearance.normal.iconColor = UIColor(NeumorphicTheme.textSecondary)
         appearance.stackedLayoutAppearance.normal.titleTextAttributes = [
@@ -44,7 +44,7 @@ struct MainTabView: View {
 
                 RecruitingView()
                     .tabItem {
-                        Label("募集中", systemImage: "person.2.fill")
+                        Label("探す", systemImage: "magnifyingglass")
                     }
                     .tag(1)
 
@@ -82,14 +82,10 @@ struct MainTabView: View {
                                 .foregroundColor(.white)
                                 .frame(width: 64, height: 64)
                                 .background(
-                                    LinearGradient(
-                                        gradient: Gradient(colors: [NeumorphicTheme.accent.opacity(0.8), NeumorphicTheme.accent]),
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
+                                    NeumorphicTheme.accent
                                 )
                                 .clipShape(Circle())
-                                .shadow(color: NeumorphicTheme.accent.opacity(0.5), radius: 8, x: 0, y: 4)
+                                .shadow(color: NeumorphicTheme.accent.opacity(0.28), radius: 10, x: 0, y: 5)
                         }
                         .padding(.trailing, 20)
                         .padding(.bottom, 70) // タブバーの上に浮かせる

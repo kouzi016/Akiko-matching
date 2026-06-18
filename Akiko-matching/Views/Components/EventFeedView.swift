@@ -117,9 +117,9 @@ struct EventFeedView: View {
     private var guerrillaSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Image(systemName: "flame.fill")
-                    .foregroundStyle(.red)
-                Text("ゲリラ募集！今すぐひま！")
+                Image(systemName: "bolt.fill")
+                    .foregroundStyle(NeumorphicTheme.warning)
+                Text("今すぐ参加できる募集")
                     .font(.headline)
                     .foregroundStyle(NeumorphicTheme.textPrimary)
             }
@@ -152,7 +152,7 @@ struct EventFeedView: View {
             HStack(spacing: 12) {
                 Image(systemName: "person.3.fill")
                     .font(.title3)
-                    .foregroundStyle(NeumorphicTheme.accent)
+                    .foregroundStyle(NeumorphicTheme.chat)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("オープンチャットに参加")
                         .font(.headline)
@@ -166,7 +166,7 @@ struct EventFeedView: View {
                     .foregroundStyle(NeumorphicTheme.textSecondary)
             }
             .padding(16)
-            .neumorphicConvex(cornerRadius: 18, padding: 0)
+            .neumorphicConvex(cornerRadius: 14, padding: 0)
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 20)

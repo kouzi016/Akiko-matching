@@ -23,9 +23,11 @@ struct RecruitingView: View {
         NavigationStack {
             ZStack {
                 VStack(spacing: 0) {
+                    filterHeader
+
                     Picker("表示モード", selection: $filterMode) {
-                        Text("マッチする募集").tag(RecruitingFilterMode.matching)
-                        Text("すべての募集").tag(RecruitingFilterMode.all)
+                        Text("空きコマ一致").tag(RecruitingFilterMode.matching)
+                        Text("すべて").tag(RecruitingFilterMode.all)
                     }
                     .pickerStyle(.segmented)
                     .padding(.horizontal, 20)
@@ -41,10 +43,37 @@ struct RecruitingView: View {
                 }
             }
             .neumorphicScreen()
-            .navigationTitle("募集中")
+            .navigationTitle("探す")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.light, for: .navigationBar)
         }
+    }
+
+    private var filterHeader: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "line.3.horizontal.decrease.circle.fill")
+                .foregroundStyle(NeumorphicTheme.accent)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("絞り込み")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(NeumorphicTheme.textPrimary)
+                Text(filterDescription)
+                    .font(.caption)
+                    .foregroundStyle(NeumorphicTheme.textSecondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+    }
+
+    private var filterDescription: String {
+        let modeText = filterMode == .matching ? "自分の空きコマに一致" : "すべての募集"
+        if let genreFilter {
+            return "\(modeText) · \(genreFilter.rawValue)"
+        }
+        return "\(modeText) · 全ジャンル"
     }
 
     @ViewBuilder
@@ -52,23 +81,29 @@ struct RecruitingView: View {
         if store.freePeriods.isEmpty {
             HStack(spacing: 8) {
                 Image(systemName: "calendar.badge.plus")
-                    .foregroundStyle(NeumorphicTheme.accent)
-                Text("空きコマを登録すると、一致する募集がここに表示されます")
+                    .foregroundStyle(NeumorphicTheme.freeSlot)
+                Text("空きコマ未登録")
             }
-            .font(.caption)
+            .font(.caption.weight(.semibold))
             .foregroundStyle(NeumorphicTheme.textSecondary)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .neumorphicConvex(cornerRadius: 14, padding: 0)
             .padding(.horizontal, 20)
-            .padding(.bottom, 4)
+            .padding(.bottom, 8)
         } else {
             HStack(spacing: 8) {
                 Image(systemName: "list.bullet")
-                    .foregroundStyle(NeumorphicTheme.accent)
-                Text("登録した空きコマ（\(store.freePeriods.count)コマ）と一致する募集（\(displayedEvents.count)件）")
+                    .foregroundStyle(NeumorphicTheme.freeSlot)
+                Text("空きコマ \(store.freePeriods.count)コマ · 募集 \(displayedEvents.count)件")
             }
-            .font(.caption)
+            .font(.caption.weight(.semibold))
             .foregroundStyle(NeumorphicTheme.textSecondary)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .neumorphicConvex(cornerRadius: 14, padding: 0)
             .padding(.horizontal, 20)
-            .padding(.bottom, 4)
+            .padding(.bottom, 8)
         }
     }
 }

@@ -337,7 +337,7 @@ struct OnboardingView: View {
 
             if step == .welcome {
                 NeumorphicButton(title: "はじめる", systemImage: "arrow.right", action: goNext)
-            } else if step == .timetable {
+            } else if step == .notification {
                 NeumorphicButton(
                     title: "設定を完了",
                     systemImage: "checkmark.circle.fill",

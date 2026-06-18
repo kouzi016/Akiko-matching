@@ -15,7 +15,7 @@ struct HomeView: View {
                 genreFilter: $genreFilter,
                 banner: AnyView(homeBanner)
             )
-            .navigationTitle("ホーム")
+            .navigationTitle("今日")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.light, for: .navigationBar)
         }
@@ -28,35 +28,48 @@ struct HomeView: View {
             if periods.isEmpty {
                 bannerText(
                     icon: "calendar.badge.plus",
-                    message: "今日（\(today.fullName)）の空きコマが未登録です。マイページで設定してください。"
+                    title: "\(today.fullName)の空きコマ",
+                    message: "未登録"
                 )
             } else {
                 let periodText = periods.map { "\($0)限" }.joined(separator: "・")
                 bannerText(
                     icon: "clock.badge.checkmark",
-                    message: "今日の空き（\(periodText)）と一致する募集 · 「参加」で個人チャット"
+                    title: "\(today.fullName)の空きコマ",
+                    message: periodText
                 )
             }
         } else {
             bannerText(
                 icon: "calendar.badge.exclamationmark",
-                message: "土日はホームに募集は表示されません。平日の空きコマを登録しておきましょう。"
+                title: "週末",
+                message: "平日の空きコマを登録しておきましょう"
             )
         }
     }
 
-    private func bannerText(icon: String, message: String) -> some View {
-        HStack(spacing: 8) {
+    private func bannerText(icon: String, title: String, message: String) -> some View {
+        HStack(spacing: 12) {
             Image(systemName: icon)
-                .foregroundStyle(NeumorphicTheme.accent)
-            Text(message)
+                .font(.headline)
+                .foregroundStyle(NeumorphicTheme.freeSlot)
+                .frame(width: 36, height: 36)
+                .background(NeumorphicTheme.freeSlot.opacity(0.10))
+                .clipShape(Circle())
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(NeumorphicTheme.textSecondary)
+                Text(message)
+                    .font(.headline)
+                    .foregroundStyle(NeumorphicTheme.textPrimary)
+            }
+            Spacer()
         }
-        .font(.caption)
-        .foregroundStyle(NeumorphicTheme.textSecondary)
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .neumorphicConvex(cornerRadius: 14, padding: 0)
         .padding(.horizontal, 20)
-        .padding(.bottom, 4)
+        .padding(.bottom, 8)
     }
 }
 

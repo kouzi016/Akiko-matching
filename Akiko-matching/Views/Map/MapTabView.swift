@@ -14,9 +14,11 @@ struct MapTabView: View {
     
     @State private var showOpenChatSheet = false
     @State private var selectedGroupThread: ChatThread?
-    @State private var searchQuery = ""
+    @State private var searchQuery = "募集中"
     @State private var searchResults: [MKMapItem] = []
     @State private var campusSearchResults: [CampusFacility] = []
+    @State private var eventGenreFilter: EventGenre?
+    @State private var onlyMatchingFreeSlots = false
     
     enum MapItemSelection: Hashable {
         case event(MatchEvent)
@@ -29,7 +31,23 @@ struct MapTabView: View {
     @Namespace var mapScope
     
     var eventsWithLocation: [MatchEvent] {
-        store.firestoreEvents.filter { $0.latitude != nil && $0.longitude != nil }
+        store.allEvents.filter { event in
+            guard event.latitude != nil && event.longitude != nil else { return false }
+
+            if let eventGenreFilter {
+                guard event.genres.contains(eventGenreFilter) else { return false }
+            }
+
+            if onlyMatchingFreeSlots {
+                guard matchesMyFreeSlots(event) else { return false }
+            }
+
+            return true
+        }
+    }
+
+    private var isShowingEventMarkers: Bool {
+        searchQuery == "募集中" && campusSearchResults.isEmpty && searchResults.isEmpty
     }
     
     var body: some View {
@@ -42,11 +60,11 @@ struct MapTabView: View {
                                 .tint(colorForFacility(facility.type))
                                 .tag(MapItemSelection.campusFacility(facility))
                         }
-                    } else if searchResults.isEmpty {
+                    } else if isShowingEventMarkers {
                         ForEach(eventsWithLocation) { event in
                             if let lat = event.latitude, let lon = event.longitude {
                                 Marker(event.hostName + "の募集", coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon))
-                                    .tint(.red)
+                                    .tint(NeumorphicTheme.accent)
                                     .tag(MapItemSelection.event(event))
                             }
                         }
@@ -141,12 +159,18 @@ struct MapTabView: View {
                 } else {
                     // 下部の検索UI (選択されていない時だけ表示)
                     VStack(spacing: 12) {
+                        if searchQuery == "募集中" {
+                            eventMatchFilterButton
+                            eventGenreFilterBar
+                        }
+
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 12) {
+                                quickSearchButton(title: "募集中", icon: "person.2.fill")
+                                quickSearchButton(title: "キャンパス", icon: "graduationcap.fill")
                                 quickSearchButton(title: "カフェ", icon: "cup.and.saucer.fill")
                                 quickSearchButton(title: "レストラン", icon: "fork.knife")
                                 quickSearchButton(title: "公園", icon: "leaf.fill")
-                                quickSearchButton(title: "キャンパス", icon: "graduationcap.fill")
                             }
                             .padding(.horizontal, 20)
                         }
@@ -162,9 +186,11 @@ struct MapTabView: View {
                             
                             if !searchQuery.isEmpty {
                                 Button(action: {
-                                    searchQuery = ""
+                                    searchQuery = "募集中"
                                     searchResults = []
+                                    campusSearchResults = []
                                     selectedItem = nil
+                                    performSearch(query: searchQuery)
                                 }) {
                                     Image(systemName: "xmark.circle.fill")
                                         .foregroundStyle(.secondary)
@@ -188,6 +214,11 @@ struct MapTabView: View {
                 ChatDetailView(threadID: thread.id)
             }
             .onAppear {
+                if searchQuery.isEmpty {
+                    searchQuery = "募集中"
+                }
+                performSearch(query: searchQuery)
+
                 // 初回にキャンパスに応じた位置に移動（今回は簡易的に東広島、余裕があれば設定に合わせる）
                 if let campus = store.profile.campus {
                     let coordinate: CLLocationCoordinate2D
@@ -221,10 +252,11 @@ struct MapTabView: View {
         let isSelected = searchQuery == title
         return Button(action: {
             if isSelected {
-                searchQuery = ""
+                searchQuery = "募集中"
                 searchResults = []
                 campusSearchResults = []
                 selectedItem = nil
+                performSearch(query: searchQuery)
             } else {
                 searchQuery = title
                 performSearch(query: title)
@@ -242,6 +274,85 @@ struct MapTabView: View {
             .clipShape(Capsule())
             .shadow(color: Color.black.opacity(0.15), radius: 5, x: 0, y: 2)
         }
+    }
+
+    private var eventGenreFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                mapGenreFilterButton(title: "すべて", icon: "mappin.and.ellipse", isSelected: eventGenreFilter == nil) {
+                    eventGenreFilter = nil
+                    selectedItem = nil
+                }
+
+                ForEach(EventGenre.allCases) { genre in
+                    mapGenreFilterButton(title: genre.rawValue, icon: genre.icon, isSelected: eventGenreFilter == genre) {
+                        eventGenreFilter = eventGenreFilter == genre ? nil : genre
+                        selectedItem = nil
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+    }
+
+    private var eventMatchFilterButton: some View {
+        Button {
+            onlyMatchingFreeSlots.toggle()
+            selectedItem = nil
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: onlyMatchingFreeSlots ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(onlyMatchingFreeSlots ? NeumorphicTheme.freeSlot : NeumorphicTheme.textSecondary)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("自分の空きコマに合う募集だけ")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(NeumorphicTheme.textPrimary)
+                    Text(onlyMatchingFreeSlots ? "オン" : "オフ")
+                        .font(.caption2)
+                        .foregroundStyle(NeumorphicTheme.textSecondary)
+                }
+
+                Spacer()
+            }
+            .padding(12)
+            .background(.thickMaterial)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+    }
+
+    private func mapGenreFilterButton(title: String, icon: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                Text(title)
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(isSelected ? Color.white : NeumorphicTheme.textPrimary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(isSelected ? AnyShapeStyle(NeumorphicTheme.accent) : AnyShapeStyle(.thickMaterial))
+            .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func matchesMyFreeSlots(_ event: MatchEvent) -> Bool {
+        if event.isGuerrilla {
+            return true
+        }
+
+        guard !store.freePeriods.isEmpty else { return false }
+
+        if !event.periods.isEmpty {
+            return event.periods.allSatisfy { period in
+                store.freePeriods.contains(FreePeriod(weekday: event.weekday, period: period))
+            }
+        }
+
+        return store.freePeriods.contains(FreePeriod(weekday: event.weekday, period: event.period))
     }
     
     private func iconForFacility(_ type: CampusFacilityType) -> String {
@@ -273,9 +384,17 @@ struct MapTabView: View {
     }
     
     private func performSearch(query: String) {
+        if query == "募集中" {
+            campusSearchResults = []
+            searchResults = []
+            selectedItem = nil
+            return
+        }
+
         if query == "キャンパス" {
             campusSearchResults = CampusData.facilities
             searchResults = []
+            selectedItem = nil
             return
         }
         
@@ -306,7 +425,9 @@ struct MapTabView: View {
         // 広すぎる場合は警告
         if searchRegion.span.latitudeDelta > 0.1 || searchRegion.span.longitudeDelta > 0.1 {
             showWideAreaAlert = true
-            searchQuery = "" // ジャンル選択などの場合は解除する
+            searchQuery = "募集中"
+            searchResults = []
+            campusSearchResults = []
             return
         }
         
