@@ -121,13 +121,13 @@ class FirestoreManager {
                 return nil
             }
             
+            if event.participantIDs.contains(uid) {
+                return nil
+            }
+
             if event.isFull {
                 let error = NSError(domain: "FirestoreManager", code: 400, userInfo: [NSLocalizedDescriptionKey: "イベントはすでに満員です"])
                 errorPointer?.pointee = error
-                return nil
-            }
-            
-            if event.participantIDs.contains(uid) {
                 return nil
             }
             
@@ -135,7 +135,7 @@ class FirestoreManager {
             updatedParticipantIDs.append(uid)
             
             transaction.updateData([
-                "currentParticipants": event.currentParticipants + 1,
+                "currentParticipants": updatedParticipantIDs.count,
                 "participantIDs": updatedParticipantIDs
             ], forDocument: docRef)
             
@@ -175,10 +175,8 @@ class FirestoreManager {
             var updatedParticipantIDs = event.participantIDs
             updatedParticipantIDs.removeAll { $0 == uid }
             
-            let updatedCount = max(0, event.currentParticipants - 1)
-            
             transaction.updateData([
-                "currentParticipants": updatedCount,
+                "currentParticipants": updatedParticipantIDs.count,
                 "participantIDs": updatedParticipantIDs
             ], forDocument: docRef)
             

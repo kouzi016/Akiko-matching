@@ -28,6 +28,7 @@ struct MapTabView: View {
     @State private var selectedItem: MapItemSelection?
     @State private var visibleRegion: MKCoordinateRegion?
     @State private var showWideAreaAlert = false
+    @State private var hasMovedMapSinceSearch = false
     @Namespace var mapScope
     
     var eventsWithLocation: [MatchEvent] {
@@ -48,6 +49,18 @@ struct MapTabView: View {
 
     private var isShowingEventMarkers: Bool {
         searchQuery == "募集中" && campusSearchResults.isEmpty && searchResults.isEmpty
+    }
+
+    private var currentLocationBottomPadding: CGFloat {
+        if selectedItem != nil { return 220 }
+        return searchQuery == "募集中" ? 260 : 150
+    }
+
+    private var shouldShowSearchThisAreaButton: Bool {
+        selectedItem == nil &&
+        hasMovedMapSinceSearch &&
+        !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        searchQuery != "募集中"
     }
     
     var body: some View {
@@ -84,6 +97,9 @@ struct MapTabView: View {
                 .mapScope(mapScope)
                 .onMapCameraChange(frequency: .onEnd) { context in
                     visibleRegion = context.region
+                    if searchQuery != "募集中" {
+                        hasMovedMapSinceSearch = true
+                    }
                 }
                 .onChange(of: store.selectedMapLat) { _, newLat in
                     if let lat = newLat, let lon = store.selectedMapLon {
@@ -95,7 +111,30 @@ struct MapTabView: View {
                         // Reset so it only fires once
                         store.selectedMapLat = nil
                         store.selectedMapLon = nil
+                        hasMovedMapSinceSearch = false
                     }
+                }
+
+                if shouldShowSearchThisAreaButton {
+                    VStack {
+                        Button {
+                            rerunSearchInVisibleArea()
+                        } label: {
+                            Label("この範囲で検索", systemImage: "magnifyingglass")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(NeumorphicTheme.accent)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                                .background(.thickMaterial)
+                                .clipShape(Capsule())
+                                .shadow(color: Color.black.opacity(0.15), radius: 8, x: 0, y: 3)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 58)
+
+                        Spacer()
+                    }
+                    .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 
                 // 現在地ボタン
@@ -119,7 +158,7 @@ struct MapTabView: View {
                                 .shadow(color: Color.black.opacity(0.15), radius: 5, x: 0, y: 2)
                         }
                         .padding(.trailing, 20)
-                        .padding(.bottom, 140)
+                        .padding(.bottom, currentLocationBottomPadding)
                     }
                 }
                 
@@ -180,11 +219,20 @@ struct MapTabView: View {
                                 .foregroundStyle(NeumorphicTheme.textSecondary)
                             TextField("場所を検索...", text: $searchQuery)
                                 .onSubmit {
-                                    performSearch(query: searchQuery)
+                                    rerunSearchInVisibleArea()
                                 }
                                 .submitLabel(.search)
+
+                            Button {
+                                rerunSearchInVisibleArea()
+                            } label: {
+                                Image(systemName: "magnifyingglass.circle.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(NeumorphicTheme.accent)
+                            }
+                            .buttonStyle(.plain)
                             
-                            if !searchQuery.isEmpty {
+                            if !searchQuery.isEmpty && searchQuery != "募集中" {
                                 Button(action: {
                                     searchQuery = "募集中"
                                     searchResults = []
@@ -388,20 +436,33 @@ struct MapTabView: View {
             campusSearchResults = []
             searchResults = []
             selectedItem = nil
+            hasMovedMapSinceSearch = false
             return
         }
 
         if query == "キャンパス" {
-            campusSearchResults = CampusData.facilities
+            campusSearchResults = campusFacilities()
             searchResults = []
             selectedItem = nil
+            focusFirstCampusResult()
+            hasMovedMapSinceSearch = false
+            return
+        }
+
+        if let localResults = localCampusSearchResults(for: query), !localResults.isEmpty {
+            campusSearchResults = localResults
+            searchResults = []
+            selectedItem = nil
+            focusFirstCampusResult()
+            hasMovedMapSinceSearch = false
             return
         }
         
         campusSearchResults = []
         
         let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = query
+        let mapQuery = mapSearchQuery(for: query)
+        request.naturalLanguageQuery = mapQuery
         
         let searchRegion: MKCoordinateRegion
         // 表示中のマップ範囲があればそこを、なければ現在のキャンパス周辺を検索範囲にする
@@ -442,12 +503,236 @@ struct MapTabView: View {
                 let deltaLat = searchRegion.span.latitudeDelta / 2.0
                 let deltaLon = searchRegion.span.longitudeDelta / 2.0
                 
-                searchResults = response.mapItems.filter { item in
+                let boundedResults = response.mapItems.filter { item in
                     let lat = item.placemark.coordinate.latitude
                     let lon = item.placemark.coordinate.longitude
                     return abs(lat - centerLat) <= deltaLat && abs(lon - centerLon) <= deltaLon
                 }
+
+                searchResults = rankMapResults(
+                    boundedResults,
+                    originalQuery: query,
+                    mapQuery: mapQuery,
+                    center: searchRegion.center
+                )
+                hasMovedMapSinceSearch = false
             }
         }
+    }
+
+    private func rerunSearchInVisibleArea() {
+        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        searchQuery = trimmed
+        selectedItem = nil
+        performSearch(query: trimmed)
+    }
+
+    private func campusFacilities() -> [CampusFacility] {
+        guard let campus = store.profile.campus else { return CampusData.facilities }
+        return CampusData.facilities.filter { $0.campus == campusType(for: campus) }
+    }
+
+    private func localCampusSearchResults(for query: String) -> [CampusFacility]? {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+
+        let normalizedQuery = normalize(trimmed)
+        let facilities = campusFacilities()
+
+        if shouldUseMapSearch(for: normalizedQuery) {
+            return nil
+        }
+
+        let matches = facilities
+            .map { facility in
+                (facility: facility, score: localFacilityScore(facility, normalizedQuery: normalizedQuery))
+            }
+            .filter { $0.score > 0 }
+            .sorted { lhs, rhs in
+                if lhs.score != rhs.score { return lhs.score > rhs.score }
+                return lhs.facility.name < rhs.facility.name
+            }
+            .map(\.facility)
+
+        return matches.isEmpty ? nil : matches
+    }
+
+    private func localFacilityScore(_ facility: CampusFacility, normalizedQuery: String) -> Int {
+        let names = [facility.name] + aliases(for: facility)
+        var bestScore = 0
+
+        for name in names {
+            let normalizedName = normalize(name)
+            if normalizedName == normalizedQuery {
+                bestScore = max(bestScore, 100)
+            } else if normalizedName.hasPrefix(normalizedQuery) {
+                bestScore = max(bestScore, 80)
+            } else if normalizedName.contains(normalizedQuery) {
+                bestScore = max(bestScore, 60)
+            }
+        }
+
+        return bestScore
+    }
+
+    private func shouldUseMapSearch(for normalizedQuery: String) -> Bool {
+        let mapSearchTerms = [
+            "カフェ", "cafe", "喫茶店",
+            "レストラン", "restaurant",
+            "食堂", "ご飯", "ごはん", "飯", "食事",
+            "コンビニ", "conveniencestore",
+            "本屋", "bookstore",
+            "病院", "hospital",
+            "薬局", "pharmacy"
+        ]
+        return mapSearchTerms.contains { normalize($0) == normalizedQuery }
+    }
+
+    private func mapSearchQuery(for query: String) -> String {
+        switch normalize(query) {
+        case normalize("カフェ"), normalize("喫茶店"):
+            return "cafe"
+        case normalize("レストラン"), normalize("ご飯"), normalize("ごはん"), normalize("飯"), normalize("食事"), normalize("食堂"):
+            return "restaurant"
+        case normalize("コンビニ"):
+            return "convenience store"
+        case normalize("本屋"):
+            return "bookstore"
+        case normalize("病院"):
+            return "hospital"
+        case normalize("薬局"):
+            return "pharmacy"
+        default:
+            return query
+        }
+    }
+
+    private func rankMapResults(
+        _ items: [MKMapItem],
+        originalQuery: String,
+        mapQuery: String,
+        center: CLLocationCoordinate2D
+    ) -> [MKMapItem] {
+        let normalizedOriginal = normalize(originalQuery)
+        let normalizedMapQuery = normalize(mapQuery)
+        let centerLocation = CLLocation(latitude: center.latitude, longitude: center.longitude)
+
+        return items.sorted { lhs, rhs in
+            let lhsScore = mapResultScore(
+                lhs,
+                normalizedOriginal: normalizedOriginal,
+                normalizedMapQuery: normalizedMapQuery,
+                centerLocation: centerLocation
+            )
+            let rhsScore = mapResultScore(
+                rhs,
+                normalizedOriginal: normalizedOriginal,
+                normalizedMapQuery: normalizedMapQuery,
+                centerLocation: centerLocation
+            )
+
+            if lhsScore != rhsScore { return lhsScore > rhsScore }
+            return (lhs.name ?? "") < (rhs.name ?? "")
+        }
+    }
+
+    private func mapResultScore(
+        _ item: MKMapItem,
+        normalizedOriginal: String,
+        normalizedMapQuery: String,
+        centerLocation: CLLocation
+    ) -> Double {
+        var score = 0.0
+        let normalizedName = normalize(item.name ?? "")
+
+        if !normalizedOriginal.isEmpty {
+            if normalizedName == normalizedOriginal {
+                score += 120
+            } else if normalizedName.hasPrefix(normalizedOriginal) {
+                score += 90
+            } else if normalizedName.contains(normalizedOriginal) {
+                score += 70
+            }
+        }
+
+        if normalizedMapQuery != normalizedOriginal && !normalizedMapQuery.isEmpty {
+            if normalizedName.contains(normalizedMapQuery) {
+                score += 35
+            }
+        }
+
+        if item.url != nil { score += 6 }
+        if item.phoneNumber != nil { score += 4 }
+
+        let itemLocation = CLLocation(
+            latitude: item.placemark.coordinate.latitude,
+            longitude: item.placemark.coordinate.longitude
+        )
+        let distance = centerLocation.distance(from: itemLocation)
+        score += max(0, 50 - (distance / 60))
+
+        return score
+    }
+
+    private func aliases(for facility: CampusFacility) -> [String] {
+        switch facility.name {
+        case "北1食堂(理食)":
+            return ["理食", "理学部食堂", "北1", "北一", "北一食堂", "北1レストラン"]
+        case "北1レストラン":
+            return ["理食レストラン", "北1", "北一", "北一レストラン"]
+        case "東食堂(工食)":
+            return ["工食", "工学部食堂", "東食", "東食堂"]
+        case "西2食堂(総食)":
+            return ["総食", "総合科学部食堂", "西2", "西二", "西二食堂"]
+        case "北2食堂(教食)":
+            return ["教食", "教育学部食堂", "北2", "北二", "北二食堂"]
+        case "大学会館食堂":
+            return ["大食", "大学会館", "会館食堂"]
+        case "マーメイドカフェ":
+            return ["マメカフェ", "マーメイド"]
+        case "中央図書館":
+            return ["中央", "中図", "図書館"]
+        case "西図書館":
+            return ["西図", "図書館"]
+        case "東図書館":
+            return ["東図", "図書館"]
+        case "MIRAI CREA":
+            return ["ミライ", "ミライクリエ", "mirai", "miraicrea"]
+        case "サタケメモリアルホール":
+            return ["サタケ", "メモリアル", "サタケホール"]
+        case "学生プラザ":
+            return ["学プラ", "プラザ"]
+        default:
+            return []
+        }
+    }
+
+    private func normalize(_ text: String) -> String {
+        text
+            .lowercased()
+            .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: "　", with: "")
+            .replacingOccurrences(of: "(", with: "")
+            .replacingOccurrences(of: ")", with: "")
+            .replacingOccurrences(of: "（", with: "")
+            .replacingOccurrences(of: "）", with: "")
+    }
+
+    private func campusType(for campus: Campus) -> CampusType {
+        switch campus {
+        case .higashiHiroshima: return .higashiHiroshima
+        case .kasumi: return .kasumi
+        case .higashiSenda: return .higashiSenda
+        }
+    }
+
+    private func focusFirstCampusResult() {
+        guard let facility = campusSearchResults.first else { return }
+        position = .region(MKCoordinateRegion(
+            center: facility.coordinate,
+            latitudinalMeters: 900,
+            longitudinalMeters: 900
+        ))
     }
 }

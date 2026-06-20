@@ -64,6 +64,15 @@ struct ChatDetailView: View {
                                 }
                             }
                             Menu {
+                                Button {
+                                    store.toggleChatMute(threadID: threadID)
+                                } label: {
+                                    Label(
+                                        store.isChatMuted(threadID: threadID) ? "通知ミュートを解除" : "通知をミュート",
+                                        systemImage: store.isChatMuted(threadID: threadID) ? "bell.fill" : "bell.slash.fill"
+                                    )
+                                }
+
                                 Button(role: .destructive) {
                                     showingLeaveAlert = true
                                 } label: {

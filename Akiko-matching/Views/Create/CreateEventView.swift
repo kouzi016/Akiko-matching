@@ -125,11 +125,12 @@ struct CreateEventView: View {
     private var slotSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                NeumorphicSectionHeader(title: isGuerrilla ? "今すぐ募集" : "いつ空いてる？")
+                NeumorphicSectionHeader(title: "いつ空いてる？")
                 Spacer()
-                Toggle("今すぐ!", isOn: $isGuerrilla)
+                Toggle("ゲリラ投稿", isOn: $isGuerrilla)
                     .tint(NeumorphicTheme.accent)
-                    .labelsHidden()
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(NeumorphicTheme.textPrimary)
             }
 
             if isGuerrilla {

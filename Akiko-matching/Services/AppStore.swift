@@ -18,6 +18,7 @@ final class AppStore {
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
         static let lastReadAt = "lastReadAt"
         static let blockedUserIDs = "blockedUserIDs"
+        static let mutedChatThreadIDs = "mutedChatThreadIDs"
     }
 
     var profile: UserProfile {
@@ -52,6 +53,13 @@ final class AppStore {
             UserDefaults.standard.set(ids, forKey: Keys.hiddenChatThreadIDs)
         }
     }
+
+    private var mutedChatThreadIDs: Set<UUID> {
+        didSet {
+            let ids = mutedChatThreadIDs.map(\.uuidString)
+            UserDefaults.standard.set(ids, forKey: Keys.mutedChatThreadIDs)
+        }
+    }
     
     private(set) var blockedUserIDs: Set<String> {
         didSet { 
@@ -64,6 +72,8 @@ final class AppStore {
     var selectedTab: Int = 0
     var selectedMapLat: Double? = nil
     var selectedMapLon: Double? = nil
+    var homeScrollToTopTrigger = UUID()
+    var recruitingScrollToTopTrigger = UUID()
     
     private(set) var blockedByIDs: Set<String> = []
 
@@ -108,6 +118,8 @@ final class AppStore {
         chatThreads = Self.load(key: Keys.chatThreads) ?? []
         let hiddenStrings: [String] = UserDefaults.standard.stringArray(forKey: Keys.hiddenChatThreadIDs) ?? []
         hiddenChatThreadIDs = Set(hiddenStrings.compactMap { UUID(uuidString: $0) })
+        let mutedStrings: [String] = UserDefaults.standard.stringArray(forKey: Keys.mutedChatThreadIDs) ?? []
+        mutedChatThreadIDs = Set(mutedStrings.compactMap { UUID(uuidString: $0) })
         joinedOpenChatSlotIDs = Set(UserDefaults.standard.stringArray(forKey: Keys.joinedOpenChatSlots) ?? [])
         blockedUserIDs = Set(UserDefaults.standard.stringArray(forKey: Keys.blockedUserIDs) ?? [])
         
@@ -126,9 +138,13 @@ final class AppStore {
             self.processAddedEventsForNotifications(addedEvents)
         }
         
-        ChatManager.shared.listenToThreads { [weak self] threads in
+        ChatManager.shared.listenToThreads(shouldNotify: { [weak self] thread in
+            guard let self = self else { return true }
+            return !self.isChatMuted(threadID: thread.id)
+        }) { [weak self] threads in
             guard let self = self else { return }
             self.chatThreads = threads.sorted { $0.createdAt > $1.createdAt }
+            self.syncJoinedOpenChatSlots(from: threads)
         }
         
         setupBlockListener()
@@ -468,6 +484,21 @@ final class AppStore {
 
     func leaveOpenChat(slot: OpenChatSlot) {
         joinedOpenChatSlotIDs.remove(slot.id)
+        if let thread = chatThreads.first(where: { $0.kind == .group && $0.openChatSlot == slot }) {
+            ChatManager.shared.leaveChat(threadId: thread.id) { _ in }
+            chatThreads.removeAll { $0.id == thread.id }
+        }
+    }
+
+    private func syncJoinedOpenChatSlots(from threads: [ChatThread]) {
+        let joinedSlots = Set(threads.compactMap { thread -> String? in
+            guard thread.kind == .group else { return nil }
+            return thread.openChatSlot?.id
+        })
+
+        if joinedOpenChatSlotIDs != joinedSlots {
+            joinedOpenChatSlotIDs = joinedSlots
+        }
     }
 
     // MARK: - イベントグループチャット
@@ -528,6 +559,18 @@ final class AppStore {
     func hideChatThread(id: UUID) {
         hiddenChatThreadIDs.insert(id)
     }
+
+    func isChatMuted(threadID: UUID) -> Bool {
+        mutedChatThreadIDs.contains(threadID)
+    }
+
+    func toggleChatMute(threadID: UUID) {
+        if mutedChatThreadIDs.contains(threadID) {
+            mutedChatThreadIDs.remove(threadID)
+        } else {
+            mutedChatThreadIDs.insert(threadID)
+        }
+    }
     
     func leaveChat(threadID: UUID) {
         if let thread = chatThreads.first(where: { $0.id == threadID }), let eventId = thread.eventId {
@@ -535,6 +578,7 @@ final class AppStore {
         }
         ChatManager.shared.leaveChat(threadId: threadID) { _ in }
         chatThreads.removeAll { $0.id == threadID }
+        mutedChatThreadIDs.remove(threadID)
     }
     
     func blockUser(id: String) {

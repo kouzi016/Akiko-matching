@@ -15,7 +15,10 @@ import UserNotifications
     // MARK: - Threads
     
     /// スレッド一覧の購読開始
-    func listenToThreads(completion: @escaping ([ChatThread]) -> Void) {
+    func listenToThreads(
+        shouldNotify: @escaping (ChatThread) -> Bool = { _ in true },
+        completion: @escaping ([ChatThread]) -> Void
+    ) {
         guard let uid = Auth.auth().currentUser?.uid else { return }
         
         threadsListener?.remove()
@@ -40,7 +43,8 @@ import UserNotifications
                         if let thread = try? change.document.data(as: ChatThread.self),
                            let lastMessage = thread.messages.last,
                            !lastMessage.isFromMe,
-                           lastMessage.sentAt > Date().addingTimeInterval(-10) {
+                           lastMessage.sentAt > Date().addingTimeInterval(-10),
+                           shouldNotify(thread) {
                             
                             let content = UNMutableNotificationContent()
                             content.title = thread.displayTitle

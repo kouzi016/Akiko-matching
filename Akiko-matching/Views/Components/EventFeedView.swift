@@ -8,6 +8,7 @@ struct EventFeedView: View {
     @Binding var genreFilter: EventGenre?
     var banner: AnyView?
     var showOpenChatButton: Bool = false
+    var scrollToTopTrigger: UUID?
 
     @State private var selectedDirectThread: ChatThread?
     @State private var selectedGroupThread: ChatThread?
@@ -43,30 +44,41 @@ struct EventFeedView: View {
                 if events.isEmpty {
                     emptyState
                 } else {
-                    ScrollView {
-                        VStack(spacing: 24) {
-                            if !guerrillaEvents.isEmpty {
-                                guerrillaSection
-                            }
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            VStack(spacing: 24) {
+                                Color.clear
+                                    .frame(height: 0)
+                                    .id("feedTop")
 
-                            LazyVStack(spacing: 14) {
-                                ForEach(normalEvents) { event in
-                                    EventCardView(event: event) {
-                                        store.joinEventChat(for: event) { thread in
-                                            if let thread = thread {
-                                                selectedGroupThread = thread
+                                if !guerrillaEvents.isEmpty {
+                                    guerrillaSection
+                                }
+
+                                LazyVStack(spacing: 14) {
+                                    ForEach(normalEvents) { event in
+                                        EventCardView(event: event) {
+                                            store.joinEventChat(for: event) { thread in
+                                                if let thread = thread {
+                                                    selectedGroupThread = thread
+                                                }
                                             }
                                         }
                                     }
                                 }
+                                .padding(.horizontal, 20)
                             }
-                            .padding(.horizontal, 20)
+                            .padding(.bottom, 20)
+                            .padding(.top, 8)
                         }
-                        .padding(.bottom, 20)
-                        .padding(.top, 8)
-                    }
-                    .refreshable {
-                        store.setupFirestore()
+                        .refreshable {
+                            store.setupFirestore()
+                        }
+                        .onChange(of: scrollToTopTrigger) { _, _ in
+                            withAnimation(.easeInOut) {
+                                proxy.scrollTo("feedTop", anchor: .top)
+                            }
+                        }
                     }
                 }
             }

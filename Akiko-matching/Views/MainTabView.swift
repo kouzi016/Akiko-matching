@@ -33,9 +33,8 @@ struct MainTabView: View {
     @State private var isShowingCreate = false
 
     var body: some View {
-        @Bindable var bindableStore = store
         ZStack(alignment: .bottom) {
-            TabView(selection: $bindableStore.selectedTab) {
+            TabView(selection: selectedTabBinding) {
                 HomeView()
                     .tabItem {
                         Label("ホーム", systemImage: "house.fill")
@@ -69,7 +68,7 @@ struct MainTabView: View {
             }
             .tint(NeumorphicTheme.accent)
 
-            if !store.isTabBarHidden && store.selectedTab != 2 {
+            if !store.isTabBarHidden && (store.selectedTab == 0 || store.selectedTab == 1) {
                 VStack {
                     Spacer()
                     HStack {
@@ -130,6 +129,26 @@ struct MainTabView: View {
                 store.sendMessage(threadID: threadId, text: text)
             }
         }
+    }
+
+    private var selectedTabBinding: Binding<Int> {
+        Binding(
+            get: { store.selectedTab },
+            set: { newValue in
+                if store.selectedTab == newValue {
+                    switch newValue {
+                    case 0:
+                        store.homeScrollToTopTrigger = UUID()
+                    case 1:
+                        store.recruitingScrollToTopTrigger = UUID()
+                    default:
+                        break
+                    }
+                }
+
+                store.selectedTab = newValue
+            }
+        )
     }
 }
 

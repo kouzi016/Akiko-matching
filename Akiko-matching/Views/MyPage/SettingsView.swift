@@ -15,6 +15,11 @@ struct SettingsView: View {
                 NavigationLink(destination: NotificationSettingsView()) {
                     SettingsRow(icon: "bell.fill", title: "通知設定", subtitle: "お知らせの条件を変更")
                 }
+
+                // ブロックリスト
+                NavigationLink(destination: BlockListView()) {
+                    SettingsRow(icon: "person.crop.circle.badge.xmark", title: "ブロックリスト", subtitle: "ブロックしたユーザーを管理")
+                }
                 
                 // アカウント設定
                 NavigationLink(destination: AccountSettingsView()) {

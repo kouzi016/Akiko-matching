@@ -38,7 +38,8 @@ struct RecruitingView: View {
                         events: displayedEvents,
                         genreFilter: $genreFilter,
                         banner: filterMode == .matching ? AnyView(recruitingBanner) : nil,
-                        showOpenChatButton: true
+                        showOpenChatButton: true,
+                        scrollToTopTrigger: store.recruitingScrollToTopTrigger
                     )
                 }
             }

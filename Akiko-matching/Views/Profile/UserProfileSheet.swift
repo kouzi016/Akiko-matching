@@ -60,7 +60,7 @@ struct UserProfileSheet: View {
                                         Divider().frame(height: 40)
                                     }
                                     if let chatCount = profile.joinedChatsCount {
-                                        statItem(value: "\(chatCount)", label: "参加チャット")
+                                        statItem(value: "\(chatCount)", label: "募集中")
                                     }
                                 }
                                 .padding(.vertical, 16)

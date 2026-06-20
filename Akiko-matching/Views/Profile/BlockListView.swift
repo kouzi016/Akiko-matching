@@ -9,6 +9,8 @@ struct BlockListView: View {
     @Environment(AppStore.self) private var store
     @State private var blockedUsers: [BlockedUser] = []
     @State private var isLoading = true
+    @State private var selectedProfileUser: BlockedUser?
+    @State private var pendingUnblockUser: BlockedUser?
     
     var body: some View {
         ZStack {
@@ -20,33 +22,28 @@ struct BlockListView: View {
                 List {
                     ForEach(blockedUsers) { user in
                         HStack {
-                            if let filename = user.profile.profileImageFilename,
-                               let uiImage = ProfileImageStore.load(filename: filename) {
-                                Image(uiImage: uiImage)
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(width: 40, height: 40)
-                                    .clipShape(Circle())
-                            } else {
-                                Image(systemName: "person.circle.fill")
-                                    .resizable()
-                                    .frame(width: 40, height: 40)
-                                    .foregroundColor(.gray)
+                            Button {
+                                selectedProfileUser = user
+                            } label: {
+                                HStack(spacing: 12) {
+                                    avatar(for: user)
+
+                                    VStack(alignment: .leading) {
+                                        Text(user.profile.nickname)
+                                            .font(.headline)
+                                            .foregroundColor(NeumorphicTheme.textPrimary)
+                                        Text(user.profile.department)
+                                            .font(.caption)
+                                            .foregroundColor(NeumorphicTheme.textSecondary)
+                                    }
+                                }
                             }
-                            
-                            VStack(alignment: .leading) {
-                                Text(user.profile.nickname)
-                                    .font(.headline)
-                                    .foregroundColor(NeumorphicTheme.textPrimary)
-                                Text(user.profile.department)
-                                    .font(.caption)
-                                    .foregroundColor(NeumorphicTheme.textSecondary)
-                            }
+                            .buttonStyle(.plain)
                             
                             Spacer()
                             
                             Button(action: {
-                                unblock(user: user)
+                                pendingUnblockUser = user
                             }) {
                                 Text("解除")
                                     .font(.footnote)
@@ -70,6 +67,42 @@ struct BlockListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             loadBlockedUsers()
+        }
+        .sheet(item: $selectedProfileUser) { user in
+            UserProfileSheet(uid: user.id)
+        }
+        .alert("ブロックを解除しますか？", isPresented: Binding(
+            get: { pendingUnblockUser != nil },
+            set: { if !$0 { pendingUnblockUser = nil } }
+        )) {
+            Button("キャンセル", role: .cancel) {
+                pendingUnblockUser = nil
+            }
+            Button("解除する", role: .destructive) {
+                if let user = pendingUnblockUser {
+                    unblock(user: user)
+                }
+                pendingUnblockUser = nil
+            }
+        } message: {
+            Text("解除すると、このユーザーの募集が再び表示される可能性があります。")
+        }
+    }
+
+    @ViewBuilder
+    private func avatar(for user: BlockedUser) -> some View {
+        if let filename = user.profile.profileImageFilename,
+           let uiImage = ProfileImageStore.load(filename: filename) {
+            Image(uiImage: uiImage)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 40, height: 40)
+                .clipShape(Circle())
+        } else {
+            Image(systemName: "person.circle.fill")
+                .resizable()
+                .frame(width: 40, height: 40)
+                .foregroundColor(.gray)
         }
     }
     

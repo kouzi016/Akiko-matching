@@ -3,7 +3,6 @@ import FirebaseAuth
 
 struct EventCardView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.openURL) private var openURL
     let event: MatchEvent
     var onJoin: () -> Void
 
@@ -60,7 +59,10 @@ struct EventCardView: View {
                 infoPill(icon: event.isGuerrilla ? "bolt.fill" : "clock.fill", text: event.scheduleLabel, color: event.isGuerrilla ? NeumorphicTheme.warning : NeumorphicTheme.accent)
 
                 if let locName = event.locationName {
-                    infoPill(icon: "mappin.and.ellipse", text: locName, color: NeumorphicTheme.map)
+                    Button(action: openEventOnMap) {
+                        infoPill(icon: "mappin.and.ellipse", text: locName, color: NeumorphicTheme.map)
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 infoPill(icon: "person.2.fill", text: "\(event.currentParticipants)/\(event.maxParticipants)", color: event.isFull ? .red : NeumorphicTheme.textSecondary)
@@ -100,8 +102,6 @@ struct EventCardView: View {
                 if let mbti = event.hostMBTI {
                     mbtiBadge(mbti)
                 }
-
-                mapButton
             }
 
             if !isMyEvent {
@@ -184,22 +184,11 @@ struct EventCardView: View {
         }
     }
 
-    @ViewBuilder
-    private var mapButton: some View {
+    private func openEventOnMap() {
         if let lat = event.latitude, let lon = event.longitude {
-            Button {
-                if let url = URL(string: "maps://?q=\(lat),\(lon)") {
-                    openURL(url)
-                }
-            } label: {
-                Image(systemName: "map.fill")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(NeumorphicTheme.map)
-                    .frame(width: 32, height: 32)
-                    .background(NeumorphicTheme.map.opacity(0.10))
-                    .clipShape(Circle())
-            }
-            .buttonStyle(.plain)
+            store.selectedMapLat = lat
+            store.selectedMapLon = lon
+            store.selectedTab = 2
         }
     }
 
