@@ -35,8 +35,10 @@ struct ContentView: View {
                 self.isAuthenticated = user != nil
                 self.isEmailVerified = user?.isEmailVerified ?? false
                 
-                if user != nil {
-                    store.setupFirestore()
+                if let user, user.isEmailVerified {
+                    user.getIDTokenForcingRefresh(true) { _, _ in
+                        store.setupFirestore()
+                    }
                 }
             }
         }

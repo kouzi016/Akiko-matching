@@ -11,7 +11,9 @@ class LoginViewModel: ObservableObject {
     @Published var isLoading = false
     
     func login() {
-        guard !email.isEmpty, !password.isEmpty else {
+        let normalizedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        
+        guard !normalizedEmail.isEmpty, !password.isEmpty else {
             errorMessage = "メールアドレスとパスワードを入力してください"
             showError = true
             return
@@ -19,7 +21,7 @@ class LoginViewModel: ObservableObject {
         
         isLoading = true
         
-        Auth.auth().signIn(withEmail: email, password: password) { [weak self] authResult, error in
+        Auth.auth().signIn(withEmail: normalizedEmail, password: password) { [weak self] authResult, error in
             guard let self = self else { return }
             self.isLoading = false
             

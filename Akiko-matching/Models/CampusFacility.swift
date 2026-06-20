@@ -82,8 +82,8 @@ struct CampusData {
         
         // 体育館 (座標: キャンパスマップ準拠)
         CampusFacility(name: "西体育館", type: .gym, campus: .higashiHiroshima, latitude: 34.399600, longitude: 132.709500, businessHours: nil, note: nil),
-        CampusFacility(name: "東体育館", type: .gym, campus: .higashiHiroshima, latitude: 34.399500, longitude: 132.714500, businessHours: nil, note: nil),
-        CampusFacility(name: "北体育館", type: .gym, campus: .higashiHiroshima, latitude: 34.404649, longitude: 132.708095, businessHours: nil, note: nil),
+        CampusFacility(name: "東体育館", type: .gym, campus: .higashiHiroshima, latitude: 34.3987657, longitude: 132.7153078, businessHours: nil, note: nil),
+        CampusFacility(name: "北体育館", type: .gym, campus: .higashiHiroshima, latitude: 34.4046876, longitude: 132.7103247, businessHours: nil, note: nil),
         CampusFacility(name: "霞体育館", type: .gym, campus: .kasumi, latitude: 34.380764, longitude: 132.480298, businessHours: nil, note: nil),
         
         // グラウンド・競技場

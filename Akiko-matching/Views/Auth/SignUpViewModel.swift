@@ -11,15 +11,8 @@ class SignUpViewModel: ObservableObject {
     @Published var isSignUpSuccessful = false
     @Published var isLoading = false
     
-    private let allowedDomain = "@hiroshima-u.ac.jp"
-    
     func signUp() {
-        // メールアドレスのドメインチェック
-        // guard email.hasSuffix(allowedDomain) else {
-        //     errorMessage = "広島大学のメールアドレスのみ登録可能です"
-        //     showError = true
-        //     return
-        // }
+        let normalizedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         
         // パスワードの入力チェック (Firebaseのデフォルト要件は6文字以上)
         guard password.count >= 6 else {
@@ -30,7 +23,7 @@ class SignUpViewModel: ObservableObject {
         
         isLoading = true
         
-        Auth.auth().createUser(withEmail: email, password: password) { [weak self] authResult, error in
+        Auth.auth().createUser(withEmail: normalizedEmail, password: password) { [weak self] authResult, error in
             guard let self = self else { return }
             self.isLoading = false
             

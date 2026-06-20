@@ -62,10 +62,7 @@ struct EmailSettingView: View {
     }
     
     private func updateEmail() {
-        // guard newEmail.hasSuffix("@hiroshima-u.ac.jp") else {
-        //     errorMessage = "広島大学のメールアドレスのみ登録可能です。"
-        //     return
-        // }
+        let normalizedEmail = newEmail.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         
         guard let user = Auth.auth().currentUser else {
             errorMessage = "ログイン情報が見つかりません。"
@@ -75,7 +72,7 @@ struct EmailSettingView: View {
         isLoading = true
         errorMessage = nil
         
-        user.sendEmailVerification(beforeUpdatingEmail: newEmail) { error in
+        user.sendEmailVerification(beforeUpdatingEmail: normalizedEmail) { error in
             isLoading = false
             if let error = error as NSError? {
                 if error.code == AuthErrorCode.requiresRecentLogin.rawValue {

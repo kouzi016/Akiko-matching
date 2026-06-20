@@ -103,7 +103,9 @@ struct EmailVerificationView: View {
             }
             
             if Auth.auth().currentUser?.isEmailVerified == true {
-                isEmailVerified = true
+                Auth.auth().currentUser?.getIDTokenForcingRefresh(true) { _, _ in
+                    isEmailVerified = true
+                }
             } else {
                 alertTitle = "未完了"
                 errorMessage = "まだ認証が完了していません。メール内のリンクをタップしてください。"
@@ -115,7 +117,9 @@ struct EmailVerificationView: View {
     private func checkVerificationSilently() {
         Auth.auth().currentUser?.reload { _ in
             if Auth.auth().currentUser?.isEmailVerified == true {
-                isEmailVerified = true
+                Auth.auth().currentUser?.getIDTokenForcingRefresh(true) { _, _ in
+                    isEmailVerified = true
+                }
             }
         }
     }
