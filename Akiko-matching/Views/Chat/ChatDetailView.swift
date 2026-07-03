@@ -94,7 +94,6 @@ struct ChatDetailView: View {
                 } message: {
                     Text("このチャットから退出します。再度参加するまでメッセージの送受信ができなくなります。")
                 }
-                .toolbarColorScheme(.light, for: .navigationBar)
                 .sheet(item: Binding(
                     get: { selectedUserID.map { StringIdentifiable(id: $0) } },
                     set: { selectedUserID = $0?.id }
@@ -120,7 +119,6 @@ struct ChatDetailView: View {
                                     }
                                 }
                             }
-                            .toolbarColorScheme(.light, for: .navigationBar)
                         }
                         .presentationDetents([.medium, .large])
                         .onChange(of: store.selectedTab) { _, newValue in

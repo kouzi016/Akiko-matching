@@ -46,15 +46,16 @@ struct CampusData {
         CampusFacility(name: "BBB", type: .cafeteria, campus: .higashiHiroshima, latitude: 34.402700, longitude: 132.711600, businessHours: "10:00〜13:00", note: "パンがなくなり次第、閉店時間より前に閉店することがあります"), // 北2食堂と重ならないよう少しずらす
         CampusFacility(name: "マーメイドカフェ", type: .cafeteria, campus: .higashiHiroshima, latitude: 34.403600, longitude: 132.713420, businessHours: nil, note: nil),
         
-        // 霞キャンパス - 食堂・ショップ (座標: NAVITIME verified)
-        CampusFacility(name: "ヴィオラダイニング", type: .cafeteria, campus: .kasumi, latitude: 34.379581, longitude: 132.478027, businessHours: "08:00〜20:00", note: nil),
-        CampusFacility(name: "ヴィオラショップ", type: .shop, campus: .kasumi, latitude: 34.379650, longitude: 132.478100, businessHours: "08:30〜18:00", note: nil),
-        CampusFacility(name: "ヴィオラPCヘルプデスク", type: .shop, campus: .kasumi, latitude: 34.379650, longitude: 132.478100, businessHours: "10:00〜17:00", note: nil),
-        CampusFacility(name: "ヴィオラ トラベルカウンター", type: .shop, campus: .kasumi, latitude: 34.379650, longitude: 132.478100, businessHours: "10:00〜17:00", note: nil),
-        CampusFacility(name: "ヴィオラ サービスカウンター", type: .shop, campus: .kasumi, latitude: 34.379650, longitude: 132.478100, businessHours: "10:00〜17:00", note: nil),
-        CampusFacility(name: "住まい広島店", type: .shop, campus: .kasumi, latitude: 34.379650, longitude: 132.478100, businessHours: "10:00〜17:00", note: "ご来店は電話又はメールで事前予約ください(082-256-6665、h-sumai@hucoop.jp)"),
-        CampusFacility(name: "プナナショップ", type: .shop, campus: .kasumi, latitude: 34.380796, longitude: 132.479463, businessHours: "10:00〜18:00", note: "PCヘルプデスクは電話でお問い合わせください。082-254-1406 10時～17時"),
-        CampusFacility(name: "プナナダイニング", type: .cafeteria, campus: .kasumi, latitude: 34.380796, longitude: 132.479550, businessHours: "11:00〜19:45", note: "14～16時は一時閉店します"),
+        // 霞キャンパス
+        CampusFacility(name: "広島大学病院", type: .other, campus: .kasumi, latitude: 34.379680, longitude: 132.477940, businessHours: nil, note: nil),
+        CampusFacility(name: "凌雲棟", type: .other, campus: .kasumi, latitude: 34.380390, longitude: 132.480760, businessHours: nil, note: nil),
+        CampusFacility(name: "薬学部", type: .faculty, campus: .kasumi, latitude: 34.381540, longitude: 132.478890, businessHours: nil, note: nil),
+        CampusFacility(name: "歯学部", type: .faculty, campus: .kasumi, latitude: 34.380660, longitude: 132.478610, businessHours: nil, note: nil),
+        CampusFacility(name: "医学部", type: .faculty, campus: .kasumi, latitude: 34.380870, longitude: 132.479670, businessHours: nil, note: nil),
+        CampusFacility(name: "ヴィオラダイニング(2F)", type: .cafeteria, campus: .kasumi, latitude: 34.380970, longitude: 132.479080, businessHours: "08:00〜20:00", note: nil),
+        CampusFacility(name: "ヴィオラショップ(1F)", type: .shop, campus: .kasumi, latitude: 34.380970, longitude: 132.478870, businessHours: "08:30〜18:00", note: nil),
+        CampusFacility(name: "霞体育館", type: .gym, campus: .kasumi, latitude: 34.381990, longitude: 132.480520, businessHours: nil, note: nil),
+        CampusFacility(name: "霞図書館", type: .library, campus: .kasumi, latitude: 34.381010, longitude: 132.480660, businessHours: "08:30〜22:00", note: nil),
         
         // 学部棟 (東広島) (座標: NAVITIME verified)
         CampusFacility(name: "総合科学部棟", type: .faculty, campus: .higashiHiroshima, latitude: 34.399545, longitude: 132.710756, businessHours: nil, note: nil),
@@ -66,25 +67,27 @@ struct CampusData {
         CampusFacility(name: "生物生産学部棟", type: .faculty, campus: .higashiHiroshima, latitude: 34.397999, longitude: 132.715330, businessHours: nil, note: nil),
         CampusFacility(name: "情報科学部棟", type: .faculty, campus: .higashiHiroshima, latitude: 34.401740, longitude: 132.714550, businessHours: nil, note: nil), // ユーザー指定座標
         
-        // 学部棟 (東千田)
-        CampusFacility(name: "法学部棟", type: .faculty, campus: .higashiSenda, latitude: 34.380410, longitude: 132.456882, businessHours: nil, note: nil),
-        
-        // 学部棟 (霞) (座標: NAVITIME verified)
-        CampusFacility(name: "医学部棟", type: .faculty, campus: .kasumi, latitude: 34.379581, longitude: 132.478027, businessHours: nil, note: nil),
-        CampusFacility(name: "歯学部棟", type: .faculty, campus: .kasumi, latitude: 34.380796, longitude: 132.479463, businessHours: nil, note: nil),
-        CampusFacility(name: "薬学部棟", type: .faculty, campus: .kasumi, latitude: 34.380500, longitude: 132.477800, businessHours: nil, note: nil),
+        // 東千田キャンパス
+        CampusFacility(name: "A棟", type: .other, campus: .higashiSenda, latitude: 34.380490, longitude: 132.457230, businessHours: nil, note: nil),
+        CampusFacility(name: "古体育館(A棟6F)", type: .gym, campus: .higashiSenda, latitude: 34.380490, longitude: 132.457230, businessHours: nil, note: nil),
+        CampusFacility(name: "B棟", type: .other, campus: .higashiSenda, latitude: 34.380410, longitude: 132.456800, businessHours: nil, note: nil),
+        CampusFacility(name: "C棟", type: .other, campus: .higashiSenda, latitude: 34.380060, longitude: 132.456990, businessHours: nil, note: nil),
+        CampusFacility(name: "慎思棟(L棟)", type: .other, campus: .higashiSenda, latitude: 34.380720, longitude: 132.457530, businessHours: nil, note: nil),
+        CampusFacility(name: "新体育館(L棟6F)", type: .gym, campus: .higashiSenda, latitude: 34.380720, longitude: 132.457530, businessHours: nil, note: nil),
+        CampusFacility(name: "S棟", type: .other, campus: .higashiSenda, latitude: 34.380330, longitude: 132.457680, businessHours: nil, note: nil),
+        CampusFacility(name: "東千田未来創生センター", type: .support, campus: .higashiSenda, latitude: 34.381040, longitude: 132.457260, businessHours: nil, note: nil),
+        CampusFacility(name: "プナナダイニング", type: .cafeteria, campus: .higashiSenda, latitude: 34.380720, longitude: 132.457530, businessHours: "11:00〜19:45", note: "14～16時は一時閉店します"),
+        CampusFacility(name: "プナナショップ", type: .shop, campus: .higashiSenda, latitude: 34.380720, longitude: 132.457530, businessHours: "10:00〜18:00", note: "PCヘルプデスクは電話でお問い合わせください。082-254-1406 10時～17時"),
         
         // 図書館 (座標: NAVITIME verified)
         CampusFacility(name: "中央図書館", type: .library, campus: .higashiHiroshima, latitude: 34.402993, longitude: 132.7134426, businessHours: "08:30〜22:00", note: "休業期間などは時間が異なります"),
         CampusFacility(name: "西図書館", type: .library, campus: .higashiHiroshima, latitude: 34.3986295, longitude: 132.7107418, businessHours: "08:30〜22:00", note: nil),
         CampusFacility(name: "東図書館", type: .library, campus: .higashiHiroshima, latitude: 34.3986738, longitude: 132.713891, businessHours: "08:30〜22:00", note: nil),
-        CampusFacility(name: "霞図書館", type: .library, campus: .kasumi, latitude: 34.381007, longitude: 132.480662, businessHours: "08:30〜22:00", note: nil),
         
         // 体育館 (座標: キャンパスマップ準拠)
         CampusFacility(name: "西体育館", type: .gym, campus: .higashiHiroshima, latitude: 34.399600, longitude: 132.709500, businessHours: nil, note: nil),
         CampusFacility(name: "東体育館", type: .gym, campus: .higashiHiroshima, latitude: 34.3987657, longitude: 132.7153078, businessHours: nil, note: nil),
         CampusFacility(name: "北体育館", type: .gym, campus: .higashiHiroshima, latitude: 34.4046876, longitude: 132.7103247, businessHours: nil, note: nil),
-        CampusFacility(name: "霞体育館", type: .gym, campus: .kasumi, latitude: 34.380764, longitude: 132.480298, businessHours: nil, note: nil),
         
         // グラウンド・競技場
         CampusFacility(name: "西グラウンド", type: .ground, campus: .higashiHiroshima, latitude: 34.400400, longitude: 132.709360, businessHours: nil, note: nil),

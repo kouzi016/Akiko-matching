@@ -23,6 +23,15 @@ struct SignUpView: View {
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+
+                    HStack(spacing: 6) {
+                        Image(systemName: viewModel.isUniversityEmail ? "checkmark.circle.fill" : "info.circle")
+                            .foregroundStyle(viewModel.isUniversityEmail ? NeumorphicTheme.accent : NeumorphicTheme.textSecondary)
+                        Text("広島大学メール（\(SignUpViewModel.universityEmailDomain)）で登録してください")
+                            .font(.caption)
+                            .foregroundStyle(NeumorphicTheme.textSecondary)
+                        Spacer()
+                    }
                     
                     // パスワード入力
                     SecureField("パスワード (6文字以上)", text: $viewModel.password)

@@ -67,9 +67,29 @@ private struct SettingsRow: View {
 }
 
 struct AppSettingsView: View {
+    @Environment(AppStore.self) private var store
+
     var body: some View {
+        @Bindable var bindableStore = store
+
         ScrollView {
             VStack(spacing: 20) {
+                VStack(alignment: .leading, spacing: 14) {
+                    NeumorphicSectionHeader(
+                        title: "テーマ",
+                        subtitle: "アプリの表示モードを選べます"
+                    )
+
+                    Picker("テーマ", selection: $bindableStore.appAppearance) {
+                        ForEach(AppAppearance.allCases) { appearance in
+                            Text(appearance.rawValue).tag(appearance)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                }
+                .padding(20)
+                .neumorphicConvex(cornerRadius: 16, padding: 0)
+
                 VStack(spacing: 12) {
                     Image(systemName: "info.circle")
                         .font(.largeTitle)
@@ -79,6 +99,10 @@ struct AppSettingsView: View {
                     Text("バージョン 1.0.0")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                    Text("作成者：セブンシェイクシャックデリバリー保育園")
+                        .font(.caption)
+                        .foregroundStyle(NeumorphicTheme.textSecondary)
+                        .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(32)

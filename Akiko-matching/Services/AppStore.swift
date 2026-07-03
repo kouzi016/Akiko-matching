@@ -19,6 +19,8 @@ final class AppStore {
         static let lastReadAt = "lastReadAt"
         static let blockedUserIDs = "blockedUserIDs"
         static let mutedChatThreadIDs = "mutedChatThreadIDs"
+        static let pinnedChatThreadIDs = "pinnedChatThreadIDs"
+        static let appAppearance = "appAppearance"
     }
 
     var profile: UserProfile {
@@ -60,6 +62,13 @@ final class AppStore {
             UserDefaults.standard.set(ids, forKey: Keys.mutedChatThreadIDs)
         }
     }
+
+    private var pinnedChatThreadIDs: Set<UUID> {
+        didSet {
+            let ids = pinnedChatThreadIDs.map(\.uuidString)
+            UserDefaults.standard.set(ids, forKey: Keys.pinnedChatThreadIDs)
+        }
+    }
     
     private(set) var blockedUserIDs: Set<String> {
         didSet { 
@@ -83,12 +92,14 @@ final class AppStore {
             save(dict, key: Keys.lastReadAt)
         }
     }
+
+    var appAppearance: AppAppearance {
+        didSet { UserDefaults.standard.set(appAppearance.rawValue, forKey: Keys.appAppearance) }
+    }
     
     var totalUnreadCount: Int {
-        chatThreads.reduce(0) { total, thread in
-            let lastRead = lastReadAt[thread.id] ?? Date.distantPast
-            let unreadMessages = thread.messages.filter { !$0.isFromMe && $0.sentAt > lastRead }
-            return total + unreadMessages.count
+        visibleChatThreads().reduce(0) { total, thread in
+            total + unreadCount(for: thread)
         }
     }
 
@@ -120,8 +131,11 @@ final class AppStore {
         hiddenChatThreadIDs = Set(hiddenStrings.compactMap { UUID(uuidString: $0) })
         let mutedStrings: [String] = UserDefaults.standard.stringArray(forKey: Keys.mutedChatThreadIDs) ?? []
         mutedChatThreadIDs = Set(mutedStrings.compactMap { UUID(uuidString: $0) })
+        let pinnedStrings: [String] = UserDefaults.standard.stringArray(forKey: Keys.pinnedChatThreadIDs) ?? []
+        pinnedChatThreadIDs = Set(pinnedStrings.compactMap { UUID(uuidString: $0) })
         joinedOpenChatSlotIDs = Set(UserDefaults.standard.stringArray(forKey: Keys.joinedOpenChatSlots) ?? [])
         blockedUserIDs = Set(UserDefaults.standard.stringArray(forKey: Keys.blockedUserIDs) ?? [])
+        appAppearance = AppAppearance(rawValue: UserDefaults.standard.string(forKey: Keys.appAppearance) ?? "") ?? .light
         
         let readDict: [String: Date] = Self.load(key: Keys.lastReadAt) ?? [:]
         lastReadAt = Dictionary(uniqueKeysWithValues: readDict.compactMap { key, value in
@@ -530,7 +544,14 @@ final class AppStore {
                 }
                 return true
             }
-            .sorted { $0.lastMessageDate > $1.lastMessageDate }
+            .sorted { lhs, rhs in
+                let lhsPinned = pinnedChatThreadIDs.contains(lhs.id)
+                let rhsPinned = pinnedChatThreadIDs.contains(rhs.id)
+                if lhsPinned != rhsPinned {
+                    return lhsPinned
+                }
+                return lhs.lastMessageDate > rhs.lastMessageDate
+            }
 
         switch filter {
         case .all: return visible
@@ -558,6 +579,8 @@ final class AppStore {
 
     func hideChatThread(id: UUID) {
         hiddenChatThreadIDs.insert(id)
+        pinnedChatThreadIDs.remove(id)
+        mutedChatThreadIDs.remove(id)
     }
 
     func isChatMuted(threadID: UUID) -> Bool {
@@ -571,6 +594,18 @@ final class AppStore {
             mutedChatThreadIDs.insert(threadID)
         }
     }
+
+    func isChatPinned(threadID: UUID) -> Bool {
+        pinnedChatThreadIDs.contains(threadID)
+    }
+
+    func toggleChatPin(threadID: UUID) {
+        if pinnedChatThreadIDs.contains(threadID) {
+            pinnedChatThreadIDs.remove(threadID)
+        } else {
+            pinnedChatThreadIDs.insert(threadID)
+        }
+    }
     
     func leaveChat(threadID: UUID) {
         if let thread = chatThreads.first(where: { $0.id == threadID }), let eventId = thread.eventId {
@@ -579,6 +614,7 @@ final class AppStore {
         ChatManager.shared.leaveChat(threadId: threadID) { _ in }
         chatThreads.removeAll { $0.id == threadID }
         mutedChatThreadIDs.remove(threadID)
+        pinnedChatThreadIDs.remove(threadID)
     }
     
     func blockUser(id: String) {
@@ -595,6 +631,11 @@ final class AppStore {
 
     func markThreadAsRead(id: UUID) {
         lastReadAt[id] = Date()
+    }
+
+    func unreadCount(for thread: ChatThread) -> Int {
+        let lastRead = lastReadAt[thread.id] ?? Date.distantPast
+        return thread.messages.filter { !$0.isFromMe && $0.sentAt > lastRead }.count
     }
 
     // MARK: - プロフィール画像
@@ -654,7 +695,11 @@ final class AppStore {
         userPostedEvents = []
         chatThreads = []
         hiddenChatThreadIDs = []
+        mutedChatThreadIDs = []
+        pinnedChatThreadIDs = []
         joinedOpenChatSlotIDs = []
+        lastReadAt = [:]
+        appAppearance = .light
         removeProfileImage()
     }
 }

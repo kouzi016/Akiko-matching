@@ -46,7 +46,6 @@ struct RecruitingView: View {
             .neumorphicScreen()
             .navigationTitle("探す")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.light, for: .navigationBar)
         }
     }
 

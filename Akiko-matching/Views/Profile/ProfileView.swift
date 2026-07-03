@@ -45,7 +45,6 @@ struct ProfileView: View {
         .neumorphicScreen()
         .navigationTitle("プロフィール")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.light, for: .navigationBar)
         .toolbar {
             if isEditing {
                 ToolbarItem(placement: .cancellationAction) {

@@ -51,7 +51,6 @@ struct CreateEventView: View {
             .neumorphicScreen()
             .navigationTitle(editEvent != nil ? "募集を編集" : "募集を投稿")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.light, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("キャンセル") {

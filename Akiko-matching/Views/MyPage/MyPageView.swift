@@ -26,7 +26,6 @@ struct MyPageView: View {
             .neumorphicScreen()
             .navigationTitle("マイページ")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.light, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink(destination: SettingsView()) {

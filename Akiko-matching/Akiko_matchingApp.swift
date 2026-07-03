@@ -89,7 +89,7 @@ struct Akiko_matchingApp: App {
             // ContentView 内で認証状態に応じて出し分ける想定
             ContentView()
                 .environment(store)
-                .preferredColorScheme(.light)
+                .preferredColorScheme(store.appAppearance == .dark ? .dark : .light)
         }
     }
 }

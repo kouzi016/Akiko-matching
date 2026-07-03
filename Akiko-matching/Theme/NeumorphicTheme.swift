@@ -3,19 +3,46 @@ import SwiftUI
 // MARK: - カラーパレット
 
 enum NeumorphicTheme {
-    static let base = Color(red: 0.96, green: 0.97, blue: 0.98)
-    static let baseDark = Color(red: 0.90, green: 0.92, blue: 0.94)
-    static let surface = Color.white
-    static let accent = Color(red: 0.70, green: 0.12, blue: 0.18)
-    static let accentSoft = Color(red: 0.88, green: 0.30, blue: 0.36)
-    static let textPrimary = Color(red: 0.12, green: 0.14, blue: 0.18)
-    static let textSecondary = Color(red: 0.42, green: 0.46, blue: 0.52)
-    static let highlight = Color.white
-    static let shadow = Color.black.opacity(0.08)
-    static let freeSlot = Color(red: 0.12, green: 0.55, blue: 0.36)
-    static let chat = Color(red: 0.12, green: 0.38, blue: 0.72)
-    static let map = Color(red: 0.00, green: 0.48, blue: 0.55)
-    static let warning = Color(red: 0.88, green: 0.43, blue: 0.08)
+    static let base = dynamicColor(
+        light: UIColor(red: 0.98, green: 0.97, blue: 0.95, alpha: 1),
+        dark: UIColor(red: 0.08, green: 0.09, blue: 0.11, alpha: 1)
+    )
+    static let baseDark = dynamicColor(
+        light: UIColor(red: 0.91, green: 0.90, blue: 0.88, alpha: 1),
+        dark: UIColor(red: 0.18, green: 0.20, blue: 0.24, alpha: 1)
+    )
+    static let surface = dynamicColor(
+        light: .white,
+        dark: UIColor(red: 0.13, green: 0.14, blue: 0.17, alpha: 1)
+    )
+    static let accent = Color(red: 0.91, green: 0.22, blue: 0.20)
+    static let accentSoft = Color(red: 1.00, green: 0.42, blue: 0.34)
+    static let textPrimary = dynamicColor(
+        light: UIColor(red: 0.08, green: 0.14, blue: 0.24, alpha: 1),
+        dark: UIColor(red: 0.92, green: 0.93, blue: 0.95, alpha: 1)
+    )
+    static let textSecondary = dynamicColor(
+        light: UIColor(red: 0.42, green: 0.46, blue: 0.52, alpha: 1),
+        dark: UIColor(red: 0.66, green: 0.70, blue: 0.76, alpha: 1)
+    )
+    static let highlight = dynamicColor(
+        light: .white,
+        dark: UIColor(red: 0.22, green: 0.24, blue: 0.28, alpha: 1)
+    )
+    static let shadow = dynamicColor(
+        light: UIColor.black.withAlphaComponent(0.08),
+        dark: UIColor.black.withAlphaComponent(0.34)
+    )
+    static let freeSlot = Color(red: 0.00, green: 0.63, blue: 0.58)
+    static let chat = Color(red: 0.07, green: 0.18, blue: 0.34)
+    static let map = Color(red: 0.00, green: 0.54, blue: 0.62)
+    static let warning = Color(red: 0.95, green: 0.54, blue: 0.14)
+
+    private static func dynamicColor(light: UIColor, dark: UIColor) -> Color {
+        Color(UIColor { traitCollection in
+            traitCollection.userInterfaceStyle == .dark ? dark : light
+        })
+    }
 }
 
 // MARK: - 画面背景

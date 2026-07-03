@@ -1,5 +1,12 @@
 import Foundation
 
+enum AppAppearance: String, CaseIterable, Codable, Identifiable {
+    case light = "ライト"
+    case dark = "ダーク"
+
+    var id: String { rawValue }
+}
+
 // MARK: - ジャンル
 
 enum EventGenre: String, CaseIterable, Codable, Identifiable {

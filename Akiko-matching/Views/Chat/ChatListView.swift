@@ -33,32 +33,73 @@ struct ChatListView: View {
                 if filteredThreads.isEmpty {
                     emptyState
                 } else {
-                    ScrollView {
-                        LazyVStack(spacing: 12) {
-                            ForEach(filteredThreads) { thread in
+                    List {
+                        ForEach(filteredThreads) { thread in
+                            Button {
+                                bindableStore.activeChatThread = thread
+                            } label: {
+                                ChatRowView(thread: thread)
+                            }
+                            .buttonStyle(.plain)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))
+                            .listRowBackground(Color.clear)
+                            .swipeActions(edge: .leading, allowsFullSwipe: false) {
                                 Button {
-                                    bindableStore.activeChatThread = thread
+                                    store.toggleChatPin(threadID: thread.id)
                                 } label: {
-                                    ChatRowView(thread: thread)
+                                    Label(
+                                        store.isChatPinned(threadID: thread.id) ? "ピン解除" : "ピン留め",
+                                        systemImage: store.isChatPinned(threadID: thread.id) ? "pin.slash.fill" : "pin.fill"
+                                    )
                                 }
-                                .buttonStyle(.plain)
-                                .contextMenu {
-                                    Button(role: .destructive) {
-                                        store.hideChatThread(id: thread.id)
-                                    } label: {
-                                        Label("削除", systemImage: "trash")
-                                    }
+                                .tint(NeumorphicTheme.warning)
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button(role: .destructive) {
+                                    store.hideChatThread(id: thread.id)
+                                } label: {
+                                    Label("削除", systemImage: "trash")
+                                }
+
+                                Button {
+                                    store.markThreadAsRead(id: thread.id)
+                                } label: {
+                                    Label("既読", systemImage: "checkmark.circle.fill")
+                                }
+                                .tint(NeumorphicTheme.chat)
+                            }
+                            .contextMenu {
+                                Button {
+                                    store.toggleChatPin(threadID: thread.id)
+                                } label: {
+                                    Label(
+                                        store.isChatPinned(threadID: thread.id) ? "ピン留めを解除" : "ピン留め",
+                                        systemImage: store.isChatPinned(threadID: thread.id) ? "pin.slash.fill" : "pin.fill"
+                                    )
+                                }
+
+                                Button {
+                                    store.markThreadAsRead(id: thread.id)
+                                } label: {
+                                    Label("既読にする", systemImage: "checkmark.circle")
+                                }
+
+                                Button(role: .destructive) {
+                                    store.hideChatThread(id: thread.id)
+                                } label: {
+                                    Label("削除", systemImage: "trash")
                                 }
                             }
                         }
-                        .padding(20)
                     }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
                 }
             }
             .neumorphicScreen()
             .navigationTitle("チャット")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.light, for: .navigationBar)
             .navigationDestination(item: $bindableStore.activeChatThread) { thread in
                 ChatDetailView(threadID: thread.id)
             }
@@ -111,6 +152,10 @@ private struct ChatRowView: View {
     @Environment(AppStore.self) private var store
     let thread: ChatThread
 
+    private var unreadCount: Int {
+        store.unreadCount(for: thread)
+    }
+
     private func chatTitle(for thread: ChatThread) -> String {
         if thread.kind == .eventGroup,
            let eventId = thread.eventId,
@@ -140,31 +185,60 @@ private struct ChatRowView: View {
                     .foregroundStyle(thread.kind == .group ? NeumorphicTheme.freeSlot : NeumorphicTheme.chat)
             }
 
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(chatTitle(for: thread))
                         .font(.headline)
                         .foregroundStyle(NeumorphicTheme.textPrimary)
                         .lineLimit(1)
-                    Spacer()
+
+                    Text(thread.kind == .group ? "空きコマ" : "募集")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(thread.kind == .group ? NeumorphicTheme.freeSlot : NeumorphicTheme.chat)
+
+                    Text(chatSubtitle(for: thread))
+                        .font(.caption)
+                        .foregroundStyle(NeumorphicTheme.textSecondary)
+                        .lineLimit(1)
+
+                    Text(thread.lastMessagePreview)
+                        .font(.subheadline)
+                        .foregroundStyle(NeumorphicTheme.textSecondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 8)
+
+                VStack(alignment: .trailing, spacing: 8) {
                     Text(thread.lastMessageDate, style: .time)
                         .font(.caption2)
                         .foregroundStyle(NeumorphicTheme.textSecondary)
+
+                    HStack(spacing: 5) {
+                        if store.isChatPinned(threadID: thread.id) {
+                            Image(systemName: "pin.fill")
+                                .font(.caption2)
+                                .foregroundStyle(NeumorphicTheme.warning)
+                        }
+
+                        if store.isChatMuted(threadID: thread.id) {
+                            Image(systemName: "bell.slash.fill")
+                                .font(.caption2)
+                                .foregroundStyle(NeumorphicTheme.textSecondary)
+                        }
+                    }
+                    .frame(height: 12)
+
+                    if unreadCount > 0 {
+                        Text(unreadCount > 99 ? "99+" : "\(unreadCount)")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.white)
+                            .frame(minWidth: 22, minHeight: 22)
+                            .padding(.horizontal, unreadCount > 99 ? 6 : 0)
+                            .background(Capsule().fill(NeumorphicTheme.accent))
+                            .accessibilityLabel("未読\(unreadCount)件")
+                    }
                 }
-
-                Text(thread.kind == .group ? "空きコマ" : "募集")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(thread.kind == .group ? NeumorphicTheme.freeSlot : NeumorphicTheme.chat)
-
-                Text(chatSubtitle(for: thread))
-                    .font(.caption)
-                    .foregroundStyle(NeumorphicTheme.textSecondary)
-                    .lineLimit(1)
-
-                Text(thread.lastMessagePreview)
-                    .font(.subheadline)
-                    .foregroundStyle(NeumorphicTheme.textSecondary)
-                    .lineLimit(1)
             }
         }
         .padding(14)

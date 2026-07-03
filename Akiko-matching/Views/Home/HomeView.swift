@@ -44,7 +44,6 @@ struct HomeView: View {
             .neumorphicScreen()
             .navigationTitle(feedMode.rawValue)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarColorScheme(.light, for: .navigationBar)
         }
     }
 

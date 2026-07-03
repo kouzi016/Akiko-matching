@@ -14,7 +14,9 @@ struct MapTabView: View {
     
     @State private var showOpenChatSheet = false
     @State private var selectedGroupThread: ChatThread?
-    @State private var searchQuery = "募集中"
+    @State private var searchQuery = ""
+    @State private var activeQuickSearch = "募集中"
+    @State private var lastSearchQuery = "募集中"
     @State private var searchResults: [MKMapItem] = []
     @State private var campusSearchResults: [CampusFacility] = []
     @State private var eventGenreFilter: EventGenre?
@@ -48,19 +50,18 @@ struct MapTabView: View {
     }
 
     private var isShowingEventMarkers: Bool {
-        searchQuery == "募集中" && campusSearchResults.isEmpty && searchResults.isEmpty
+        activeQuickSearch == "募集中" && campusSearchResults.isEmpty && searchResults.isEmpty
     }
 
     private var currentLocationBottomPadding: CGFloat {
         if selectedItem != nil { return 220 }
-        return searchQuery == "募集中" ? 260 : 150
+        return activeQuickSearch == "募集中" ? 260 : 150
     }
 
     private var shouldShowSearchThisAreaButton: Bool {
         selectedItem == nil &&
         hasMovedMapSinceSearch &&
-        !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        searchQuery != "募集中"
+        lastSearchQuery != "募集中"
     }
     
     var body: some View {
@@ -97,7 +98,7 @@ struct MapTabView: View {
                 .mapScope(mapScope)
                 .onMapCameraChange(frequency: .onEnd) { context in
                     visibleRegion = context.region
-                    if searchQuery != "募集中" {
+                    if lastSearchQuery != "募集中" {
                         hasMovedMapSinceSearch = true
                     }
                 }
@@ -130,7 +131,7 @@ struct MapTabView: View {
                                 .shadow(color: Color.black.opacity(0.15), radius: 8, x: 0, y: 3)
                         }
                         .buttonStyle(.plain)
-                        .padding(.top, 58)
+                        .padding(.top, 124)
 
                         Spacer()
                     }
@@ -198,7 +199,7 @@ struct MapTabView: View {
                 } else {
                     // 下部の検索UI (選択されていない時だけ表示)
                     VStack(spacing: 12) {
-                        if searchQuery == "募集中" {
+                        if activeQuickSearch == "募集中" {
                             eventMatchFilterButton
                             eventGenreFilterBar
                         }
@@ -232,13 +233,9 @@ struct MapTabView: View {
                             }
                             .buttonStyle(.plain)
                             
-                            if !searchQuery.isEmpty && searchQuery != "募集中" {
+                            if !searchQuery.isEmpty {
                                 Button(action: {
-                                    searchQuery = "募集中"
-                                    searchResults = []
-                                    campusSearchResults = []
-                                    selectedItem = nil
-                                    performSearch(query: searchQuery)
+                                    searchQuery = ""
                                 }) {
                                     Image(systemName: "xmark.circle.fill")
                                         .foregroundStyle(.secondary)
@@ -262,10 +259,7 @@ struct MapTabView: View {
                 ChatDetailView(threadID: thread.id)
             }
             .onAppear {
-                if searchQuery.isEmpty {
-                    searchQuery = "募集中"
-                }
-                performSearch(query: searchQuery)
+                performSearch(query: activeQuickSearch)
 
                 // 初回にキャンパスに応じた位置に移動（今回は簡易的に東広島、余裕があれば設定に合わせる）
                 if let campus = store.profile.campus {
@@ -297,16 +291,16 @@ struct MapTabView: View {
     }
     
     private func quickSearchButton(title: String, icon: String) -> some View {
-        let isSelected = searchQuery == title
+        let isSelected = activeQuickSearch == title
         return Button(action: {
             if isSelected {
-                searchQuery = "募集中"
+                activeQuickSearch = "募集中"
                 searchResults = []
                 campusSearchResults = []
                 selectedItem = nil
-                performSearch(query: searchQuery)
+                performSearch(query: activeQuickSearch)
             } else {
-                searchQuery = title
+                activeQuickSearch = title
                 performSearch(query: title)
             }
         }) {
@@ -432,7 +426,11 @@ struct MapTabView: View {
     }
     
     private func performSearch(query: String) {
+        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        lastSearchQuery = trimmedQuery
+
         if query == "募集中" {
+            activeQuickSearch = "募集中"
             campusSearchResults = []
             searchResults = []
             selectedItem = nil
@@ -441,6 +439,7 @@ struct MapTabView: View {
         }
 
         if query == "キャンパス" {
+            activeQuickSearch = "キャンパス"
             campusSearchResults = campusFacilities()
             searchResults = []
             selectedItem = nil
@@ -450,6 +449,7 @@ struct MapTabView: View {
         }
 
         if let localResults = localCampusSearchResults(for: query), !localResults.isEmpty {
+            activeQuickSearch = query
             campusSearchResults = localResults
             searchResults = []
             selectedItem = nil
@@ -458,6 +458,11 @@ struct MapTabView: View {
             return
         }
         
+        if ["カフェ", "レストラン", "公園"].contains(query) {
+            activeQuickSearch = query
+        } else {
+            activeQuickSearch = ""
+        }
         campusSearchResults = []
         
         let request = MKLocalSearch.Request()
@@ -486,7 +491,8 @@ struct MapTabView: View {
         // 広すぎる場合は警告
         if searchRegion.span.latitudeDelta > 0.1 || searchRegion.span.longitudeDelta > 0.1 {
             showWideAreaAlert = true
-            searchQuery = "募集中"
+            activeQuickSearch = "募集中"
+            lastSearchQuery = "募集中"
             searchResults = []
             campusSearchResults = []
             return
@@ -522,10 +528,11 @@ struct MapTabView: View {
 
     private func rerunSearchInVisibleArea() {
         let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        let query = trimmed.isEmpty ? activeQuickSearch : trimmed
+        guard !query.isEmpty else { return }
         searchQuery = trimmed
         selectedItem = nil
-        performSearch(query: trimmed)
+        performSearch(query: query)
     }
 
     private func campusFacilities() -> [CampusFacility] {

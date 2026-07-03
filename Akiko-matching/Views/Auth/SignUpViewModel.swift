@@ -4,15 +4,31 @@ import FirebaseAuth
 
 @MainActor
 class SignUpViewModel: ObservableObject {
+    static let universityEmailDomain = "@hiroshima-u.ac.jp"
+
     @Published var email = ""
     @Published var password = ""
     @Published var errorMessage: String?
     @Published var showError = false
     @Published var isSignUpSuccessful = false
     @Published var isLoading = false
+
+    var normalizedEmail: String {
+        email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    var isUniversityEmail: Bool {
+        normalizedEmail.hasSuffix(Self.universityEmailDomain)
+    }
     
     func signUp() {
-        let normalizedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalizedEmail = self.normalizedEmail
+        
+        guard isUniversityEmail else {
+            errorMessage = "広島大学のメールアドレス（\(Self.universityEmailDomain)）で登録してください"
+            showError = true
+            return
+        }
         
         // パスワードの入力チェック (Firebaseのデフォルト要件は6文字以上)
         guard password.count >= 6 else {
