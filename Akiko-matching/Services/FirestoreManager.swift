@@ -185,4 +185,35 @@ class FirestoreManager {
             completion(error)
         }
     }
+
+    // MARK: - 通報
+
+    func submitUserReport(
+        reportedUserId: String,
+        reason: String,
+        completion: @escaping (Error?) -> Void
+    ) {
+        guard let reporterId = Auth.auth().currentUser?.uid else {
+            completion(NSError(domain: "FirestoreManager", code: 401, userInfo: [NSLocalizedDescriptionKey: "ログインしていません"]))
+            return
+        }
+
+        let trimmedReason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedReason.isEmpty else {
+            completion(NSError(domain: "FirestoreManager", code: 400, userInfo: [NSLocalizedDescriptionKey: "通報理由を入力してください"]))
+            return
+        }
+
+        let reportId = UUID().uuidString
+        db.collection("user_reports").document(reportId).setData([
+            "id": reportId,
+            "reporterId": reporterId,
+            "reportedUserId": reportedUserId,
+            "reason": trimmedReason,
+            "status": "pending",
+            "createdAt": FieldValue.serverTimestamp()
+        ]) { error in
+            completion(error)
+        }
+    }
 }

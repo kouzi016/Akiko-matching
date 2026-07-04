@@ -19,6 +19,7 @@ struct MapTabView: View {
     @State private var lastSearchQuery = "募集中"
     @State private var searchResults: [MKMapItem] = []
     @State private var campusSearchResults: [CampusFacility] = []
+    @State private var selectedCampusFilter: CampusType?
     @State private var eventGenreFilter: EventGenre?
     @State private var onlyMatchingFreeSlots = false
     
@@ -31,6 +32,7 @@ struct MapTabView: View {
     @State private var visibleRegion: MKCoordinateRegion?
     @State private var showWideAreaAlert = false
     @State private var hasMovedMapSinceSearch = false
+    @State private var isChangingCampusProgrammatically = false
     @Namespace var mapScope
     
     var eventsWithLocation: [MatchEvent] {
@@ -55,13 +57,14 @@ struct MapTabView: View {
 
     private var currentLocationBottomPadding: CGFloat {
         if selectedItem != nil { return 220 }
-        return activeQuickSearch == "募集中" ? 260 : 150
+        return activeQuickSearch == "募集中" ? 330 : 210
     }
 
     private var shouldShowSearchThisAreaButton: Bool {
         selectedItem == nil &&
         hasMovedMapSinceSearch &&
-        lastSearchQuery != "募集中"
+        lastSearchQuery != "募集中" &&
+        activeQuickSearch != "キャンパス"
     }
     
     var body: some View {
@@ -98,7 +101,14 @@ struct MapTabView: View {
                 .mapScope(mapScope)
                 .onMapCameraChange(frequency: .onEnd) { context in
                     visibleRegion = context.region
-                    if lastSearchQuery != "募集中" {
+                    if activeQuickSearch == "キャンパス" {
+                        if isChangingCampusProgrammatically {
+                            isChangingCampusProgrammatically = false
+                        } else {
+                            refreshCampusResultsForVisibleRegion()
+                        }
+                    }
+                    if lastSearchQuery != "募集中" && activeQuickSearch != "キャンパス" {
                         hasMovedMapSinceSearch = true
                     }
                 }
@@ -131,7 +141,7 @@ struct MapTabView: View {
                                 .shadow(color: Color.black.opacity(0.15), radius: 8, x: 0, y: 3)
                         }
                         .buttonStyle(.plain)
-                        .padding(.top, 124)
+                        .padding(.top, 148)
 
                         Spacer()
                     }
@@ -199,6 +209,8 @@ struct MapTabView: View {
                 } else {
                     // 下部の検索UI (選択されていない時だけ表示)
                     VStack(spacing: 12) {
+                        campusShortcutBar
+
                         if activeQuickSearch == "募集中" {
                             eventMatchFilterButton
                             eventGenreFilterBar
@@ -259,6 +271,7 @@ struct MapTabView: View {
                 ChatDetailView(threadID: thread.id)
             }
             .onAppear {
+                selectedCampusFilter = selectedCampusFilter ?? store.profile.campus.map(campusType(for:)) ?? .higashiHiroshima
                 performSearch(query: activeQuickSearch)
 
                 // 初回にキャンパスに応じた位置に移動（今回は簡易的に東広島、余裕があれば設定に合わせる）
@@ -316,6 +329,42 @@ struct MapTabView: View {
             .clipShape(Capsule())
             .shadow(color: Color.black.opacity(0.15), radius: 5, x: 0, y: 2)
         }
+    }
+
+    private var campusShortcutBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(orderedCampusTypes, id: \.self) { campus in
+                    campusShortcutButton(campus)
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+    }
+
+    private var orderedCampusTypes: [CampusType] {
+        let allCampuses: [CampusType] = [.higashiHiroshima, .kasumi, .higashiSenda]
+        let preferredCampus = store.profile.campus.map(campusType(for:))
+
+        guard let preferredCampus else { return allCampuses }
+        return [preferredCampus] + allCampuses.filter { $0 != preferredCampus }
+    }
+
+    private func campusShortcutButton(_ campus: CampusType) -> some View {
+        let isSelected = selectedCampusFilter == campus
+
+        return Button {
+            jumpToCampus(campus)
+        } label: {
+            Text(campus.shortName)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(isSelected ? Color.white : NeumorphicTheme.textPrimary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(isSelected ? AnyShapeStyle(NeumorphicTheme.accent) : AnyShapeStyle(.thickMaterial))
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private var eventGenreFilterBar: some View {
@@ -440,10 +489,14 @@ struct MapTabView: View {
 
         if query == "キャンパス" {
             activeQuickSearch = "キャンパス"
-            campusSearchResults = campusFacilities()
             searchResults = []
             selectedItem = nil
-            focusFirstCampusResult()
+            selectedCampusFilter = selectedCampusFilter ?? store.profile.campus.map(campusType(for:)) ?? .higashiHiroshima
+            if let campus = selectedCampusFilter {
+                showCampus(campus)
+            } else {
+                refreshCampusResultsForVisibleRegion()
+            }
             hasMovedMapSinceSearch = false
             return
         }
@@ -536,8 +589,82 @@ struct MapTabView: View {
     }
 
     private func campusFacilities() -> [CampusFacility] {
+        if activeQuickSearch == "キャンパス" {
+            if let selectedCampusFilter {
+                return CampusData.facilities.filter { $0.campus == selectedCampusFilter }
+            }
+
+            return campusFacilities(in: visibleRegion)
+        }
+
         guard let campus = store.profile.campus else { return CampusData.facilities }
         return CampusData.facilities.filter { $0.campus == campusType(for: campus) }
+    }
+
+    private func campusFacilities(in region: MKCoordinateRegion?) -> [CampusFacility] {
+        guard let region else {
+            return CampusData.facilities
+        }
+
+        let centerLat = region.center.latitude
+        let centerLon = region.center.longitude
+        let deltaLat = region.span.latitudeDelta / 2.0
+        let deltaLon = region.span.longitudeDelta / 2.0
+
+        let visibleFacilities = CampusData.facilities.filter { facility in
+            abs(facility.latitude - centerLat) <= deltaLat &&
+            abs(facility.longitude - centerLon) <= deltaLon
+        }
+
+        return visibleFacilities.isEmpty ? CampusData.facilities : visibleFacilities
+    }
+
+    private func selectCampus(_ campus: CampusType) {
+        selectedCampusFilter = campus
+        activeQuickSearch = "キャンパス"
+        searchResults = []
+        selectedItem = nil
+        showCampus(campus)
+    }
+
+    private func jumpToCampus(_ campus: CampusType) {
+        let region = MKCoordinateRegion(
+            center: campus.centerCoordinate,
+            latitudinalMeters: campus.defaultMapSpanMeters,
+            longitudinalMeters: campus.defaultMapSpanMeters
+        )
+        selectedCampusFilter = campus
+        selectedItem = nil
+        visibleRegion = region
+        position = .region(region)
+
+        if activeQuickSearch == "キャンパス" {
+            showCampus(campus)
+        } else if activeQuickSearch != "募集中" {
+            let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? activeQuickSearch : searchQuery
+            if !query.isEmpty {
+                performSearch(query: query)
+            }
+        }
+    }
+
+    private func showCampus(_ campus: CampusType) {
+        campusSearchResults = CampusData.facilities.filter { $0.campus == campus }
+        isChangingCampusProgrammatically = true
+        position = .region(MKCoordinateRegion(
+            center: campus.centerCoordinate,
+            latitudinalMeters: campus.defaultMapSpanMeters,
+            longitudinalMeters: campus.defaultMapSpanMeters
+        ))
+        hasMovedMapSinceSearch = false
+    }
+
+    private func refreshCampusResultsForVisibleRegion() {
+        selectedCampusFilter = nil
+        searchResults = []
+        selectedItem = nil
+        campusSearchResults = campusFacilities(in: visibleRegion)
+        hasMovedMapSinceSearch = false
     }
 
     private func localCampusSearchResults(for query: String) -> [CampusFacility]? {
@@ -741,5 +868,33 @@ struct MapTabView: View {
             latitudinalMeters: 900,
             longitudinalMeters: 900
         ))
+    }
+}
+
+private extension CampusType {
+    var shortName: String {
+        switch self {
+        case .higashiHiroshima: return "東広島"
+        case .kasumi: return "霞"
+        case .higashiSenda: return "東千田"
+        }
+    }
+
+    var centerCoordinate: CLLocationCoordinate2D {
+        switch self {
+        case .higashiHiroshima:
+            return CLLocationCoordinate2D(latitude: 34.405, longitude: 132.715)
+        case .kasumi:
+            return CLLocationCoordinate2D(latitude: 34.380, longitude: 132.478)
+        case .higashiSenda:
+            return CLLocationCoordinate2D(latitude: 34.381, longitude: 132.457)
+        }
+    }
+
+    var defaultMapSpanMeters: CLLocationDistance {
+        switch self {
+        case .higashiHiroshima: return 2200
+        case .kasumi, .higashiSenda: return 900
+        }
     }
 }

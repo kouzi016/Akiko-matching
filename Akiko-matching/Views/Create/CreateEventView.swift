@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreLocation
 
 struct CreateEventView: View {
     @Environment(AppStore.self) private var store
@@ -25,6 +26,8 @@ struct CreateEventView: View {
     @State private var locationName: String?
     @State private var latitude: Double?
     @State private var longitude: Double?
+    @State private var eventCampus: Campus = .higashiHiroshima
+    @State private var eventCampuses: Set<Campus> = [.higashiHiroshima]
     @State private var showingPlaceSearch = false
 
     private let periods = Array(1...5)
@@ -36,6 +39,7 @@ struct CreateEventView: View {
                     slotSection
                     descriptionSection
                     locationSection
+                    eventCampusSection
                     genreSection
                     participantSection
 
@@ -74,11 +78,19 @@ struct CreateEventView: View {
                     locationName = editEvent.locationName
                     latitude = editEvent.latitude
                     longitude = editEvent.longitude
+                    eventCampus = editEvent.campus
+                    eventCampuses = Set(editEvent.campuses ?? [editEvent.campus])
                 } else {
+                    eventCampus = store.profile.campus ?? .higashiHiroshima
+                    eventCampuses = [eventCampus]
                     if let locName = initialLocationName {
                         locationName = locName
                         latitude = initialLatitude
                         longitude = initialLongitude
+                        if let lat = initialLatitude, let lon = initialLongitude {
+                            eventCampus = nearestCampus(latitude: lat, longitude: lon) ?? eventCampus
+                            eventCampuses = [eventCampus]
+                        }
                     }
                     if let today = Weekday.from() {
                         selectedWeekday = today
@@ -114,6 +126,8 @@ struct CreateEventView: View {
                     self.locationName = name
                     self.latitude = lat
                     self.longitude = lon
+                    self.eventCampus = nearestCampus(latitude: lat, longitude: lon) ?? self.eventCampus
+                    self.eventCampuses = [self.eventCampus]
                 }
             }
         }
@@ -178,7 +192,7 @@ struct CreateEventView: View {
                     }
 
                     if !isToday {
-                        DatePicker("日付を選択", selection: $selectedDate, displayedComponents: .date)
+                        DatePicker("日付を選択", selection: $selectedDate, in: Date()..., displayedComponents: .date)
                             .datePickerStyle(.compact)
                             .onChange(of: selectedDate) { _, _ in
                                 updateWeekdayFromDate()
@@ -300,6 +314,8 @@ struct CreateEventView: View {
                         locationName = nil
                         latitude = nil
                         longitude = nil
+                        eventCampus = store.profile.campus ?? .higashiHiroshima
+                        eventCampuses = [eventCampus]
                     }) {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
@@ -331,6 +347,24 @@ struct CreateEventView: View {
                 .neumorphicConcave(cornerRadius: 16, isActive: false)
             }
             .buttonStyle(.plain)
+        }
+        .padding(18)
+        .neumorphicConvex(cornerRadius: 20, padding: 0)
+    }
+
+    private var eventCampusSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            NeumorphicSectionHeader(title: "開催キャンパス", subtitle: "場所を追加すると自動で推定されます")
+
+            HStack(spacing: 8) {
+                ForEach(orderedCampuses) { campus in
+                    campusSelectionButton(campus)
+                }
+            }
+
+            Text("この募集は\(eventCampusDisplayText)の募集として表示されます。")
+                .font(.caption)
+                .foregroundStyle(NeumorphicTheme.textSecondary)
         }
         .padding(18)
         .neumorphicConvex(cornerRadius: 20, padding: 0)
@@ -382,6 +416,11 @@ struct CreateEventView: View {
 
     private func postEvent() {
         guard !isSubmitting else { return }
+        guard isGuerrilla || Calendar.current.startOfDay(for: selectedDate) >= Calendar.current.startOfDay(for: Date()) else {
+            errorMessage = "今日以降の日付を選択してください。"
+            return
+        }
+        normalizeEventCampuses()
         isSubmitting = true
         errorMessage = nil
 
@@ -410,6 +449,9 @@ struct CreateEventView: View {
             updated.locationName = locationName
             updated.latitude = latitude
             updated.longitude = longitude
+            updated.campus = primaryEventCampus
+            updated.campuses = sortedEventCampuses
+            updated.hostCampus = store.profile.campus
             
             FirestoreManager.shared.updateEvent(updated) { error in
                 isSubmitting = false
@@ -429,6 +471,8 @@ struct CreateEventView: View {
                 description: descriptionText.trimmingCharacters(in: .whitespacesAndNewlines),
                 maxParticipants: maxParticipants,
                 isGuerrilla: isGuerrilla,
+                eventCampus: primaryEventCampus,
+                eventCampuses: sortedEventCampuses,
                 locationName: locationName,
                 latitude: latitude,
                 longitude: longitude
@@ -440,6 +484,99 @@ struct CreateEventView: View {
                 }
                 didPost = true
             }
+        }
+    }
+
+    private var orderedCampuses: [Campus] {
+        let all = Campus.allCases
+        guard let campus = store.profile.campus else { return all }
+        return [campus] + all.filter { $0 != campus }
+    }
+
+    private var primaryEventCampus: Campus {
+        if eventCampuses.contains(.higashiHiroshima) {
+            return .higashiHiroshima
+        }
+        if eventCampuses.contains(.kasumi) {
+            return .kasumi
+        }
+        return .higashiSenda
+    }
+
+    private var sortedEventCampuses: [Campus] {
+        Array(eventCampuses).sorted { lhs, rhs in
+            campusSortIndex(lhs) < campusSortIndex(rhs)
+        }
+    }
+
+    private var eventCampusDisplayText: String {
+        sortedEventCampuses.map(\.rawValue).joined(separator: "・")
+    }
+
+    private func campusSelectionButton(_ campus: Campus) -> some View {
+        let isSelected = eventCampuses.contains(campus)
+
+        return Button {
+            toggleEventCampus(campus)
+        } label: {
+            Text(campus.shortName)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(isSelected ? Color.white : NeumorphicTheme.textPrimary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(isSelected ? AnyShapeStyle(NeumorphicTheme.accent) : AnyShapeStyle(NeumorphicTheme.base))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func toggleEventCampus(_ campus: Campus) {
+        if campus == .higashiHiroshima {
+            eventCampuses = [.higashiHiroshima]
+            eventCampus = .higashiHiroshima
+            return
+        }
+
+        eventCampuses.remove(.higashiHiroshima)
+        if eventCampuses.contains(campus) {
+            eventCampuses.remove(campus)
+        } else {
+            eventCampuses.insert(campus)
+        }
+
+        if eventCampuses.isEmpty {
+            eventCampuses = [campus]
+        }
+        eventCampus = primaryEventCampus
+    }
+
+    private func normalizeEventCampuses() {
+        if eventCampuses.isEmpty {
+            eventCampuses = [eventCampus]
+        }
+
+        if eventCampuses.contains(.higashiHiroshima) {
+            eventCampuses = [.higashiHiroshima]
+        }
+
+        if !eventCampuses.contains(eventCampus) {
+            eventCampus = eventCampuses.first ?? .higashiHiroshima
+        }
+    }
+
+    private func campusSortIndex(_ campus: Campus) -> Int {
+        switch campus {
+        case .higashiHiroshima: return 0
+        case .kasumi: return 1
+        case .higashiSenda: return 2
+        }
+    }
+
+    private func nearestCampus(latitude: Double, longitude: Double) -> Campus? {
+        let selectedLocation = CLLocation(latitude: latitude, longitude: longitude)
+        return Campus.allCases.min { lhs, rhs in
+            selectedLocation.distance(from: CLLocation(latitude: lhs.centerCoordinate.latitude, longitude: lhs.centerCoordinate.longitude)) <
+            selectedLocation.distance(from: CLLocation(latitude: rhs.centerCoordinate.latitude, longitude: rhs.centerCoordinate.longitude))
         }
     }
 }
@@ -464,6 +601,19 @@ private struct GenreToggleRow: View {
             .neumorphicConcave(cornerRadius: 12, isActive: isOn)
         }
         .buttonStyle(.plain)
+    }
+}
+
+private extension Campus {
+    var centerCoordinate: CLLocationCoordinate2D {
+        switch self {
+        case .higashiHiroshima:
+            return CLLocationCoordinate2D(latitude: 34.405, longitude: 132.715)
+        case .kasumi:
+            return CLLocationCoordinate2D(latitude: 34.380, longitude: 132.478)
+        case .higashiSenda:
+            return CLLocationCoordinate2D(latitude: 34.381, longitude: 132.457)
+        }
     }
 }
 

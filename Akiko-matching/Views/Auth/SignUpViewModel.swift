@@ -21,10 +21,10 @@ class SignUpViewModel: ObservableObject {
         normalizedEmail.hasSuffix(Self.universityEmailDomain)
     }
     
-    func signUp() {
+    func signUp(allowAnyDomain: Bool = false) {
         let normalizedEmail = self.normalizedEmail
         
-        guard isUniversityEmail else {
+        guard allowAnyDomain || isUniversityEmail else {
             errorMessage = "広島大学のメールアドレス（\(Self.universityEmailDomain)）で登録してください"
             showError = true
             return

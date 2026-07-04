@@ -248,7 +248,7 @@ final class AppStore {
     var allEvents: [MatchEvent] {
         firestoreEvents
             .filter { !blockedUserIDs.contains($0.hostId) && !blockedByIDs.contains($0.hostId) }
-            .filter { profile.campus == nil || $0.campus == profile.campus }
+            .filter { isEventCurrentlyVisible($0) }
             .sorted { e1, e2 in
                 if e1.isGuerrilla != e2.isGuerrilla {
                     return e1.isGuerrilla
@@ -262,68 +262,125 @@ final class AppStore {
             }
     }
 
-    /// ホーム用：今日の曜日 × 今日登録している空きコマと一致する募集
+    func filteredEvents(
+        genreFilter: EventGenre? = nil,
+        dateFilter: EventDateFilter = .all,
+        availabilityFilter: EventAvailabilityFilter = .all,
+        campusFilter: EventCampusFilter = .all,
+        referenceDate: Date = Date()
+    ) -> [MatchEvent] {
+        allEvents.filter { event in
+            guard eventMatchesGenre(event, genreFilter: genreFilter) else { return false }
+            guard eventMatchesDate(event, filter: dateFilter, referenceDate: referenceDate) else { return false }
+            guard eventMatchesAvailability(event, filter: availabilityFilter) else { return false }
+            guard eventMatchesCampus(event, filter: campusFilter) else { return false }
+            return true
+        }
+    }
+
+    /// ホーム用：今日の日付 × 今日登録している空きコマと一致する募集（＋ゲリラ募集）
     func eventsMatchingTodayFreeSlots(
         genreFilter: EventGenre? = nil,
         date: Date = Date()
     ) -> [MatchEvent] {
-        guard let today = Weekday.from(calendar: .current, date: date) else { return [] }
-
-        let myPeriodsToday = freePeriods
-            .filter { $0.weekday == today }
-            .map(\.period)
-
-        guard !myPeriodsToday.isEmpty else { return [] }
-
-        return allEvents.filter { event in
-            guard event.weekday == today else { return false }
-            
-            // イベントのコマが2つ以上ある場合、全てのコマが自分の空きコマに含まれているか確認
-            if !event.periods.isEmpty {
-                guard event.periods.allSatisfy({ myPeriodsToday.contains($0) }) else { return false }
-            } else {
-                guard myPeriodsToday.contains(event.period) else { return false }
-            }
-            
-            if let genreFilter { return event.genres.contains(genreFilter) }
-            return true
-        }
+        filteredEvents(
+            genreFilter: genreFilter,
+            dateFilter: .today,
+            availabilityFilter: .matching,
+            campusFilter: .myCampus,
+            referenceDate: date
+        )
     }
 
     /// 募集中用：すべての募集をフィルタリングして返す
     func allEventsFiltered(genreFilter: EventGenre? = nil) -> [MatchEvent] {
-        return allEvents.filter { event in
-            if let genreFilter { return event.genres.contains(genreFilter) }
-            return true
-        }
+        filteredEvents(genreFilter: genreFilter)
     }
 
     /// 募集中用：登録した空きコマ（全曜日）と一致する募集（＋ゲリラ募集）
     func eventsInMyFreeSlots(genreFilter: EventGenre? = nil) -> [MatchEvent] {
-        return allEvents.filter { event in
-            let isGenreMatched = genreFilter == nil || event.genres.contains(genreFilter!)
-            
-            // ゲリラ募集は無条件で含める（ジャンルが合致すれば）
-            if event.isGuerrilla {
-                return isGenreMatched
-            }
-            
-            guard !freePeriods.isEmpty else { return false }
-            
-            // 通常募集は空きコマの一致をチェック
-            let isPeriodMatched: Bool
-            if !event.periods.isEmpty {
-                // 複数のコマにまたがる場合、全てのコマが空いている必要がある
-                isPeriodMatched = event.periods.allSatisfy { period in
-                    freePeriods.contains(FreePeriod(weekday: event.weekday, period: period))
-                }
-            } else {
-                let slot = FreePeriod(weekday: event.weekday, period: event.period)
-                isPeriodMatched = freePeriods.contains(slot)
-            }
-            
-            return isPeriodMatched && isGenreMatched
+        filteredEvents(genreFilter: genreFilter, availabilityFilter: .matching)
+    }
+
+    private func isEventCurrentlyVisible(_ event: MatchEvent, now: Date = Date()) -> Bool {
+        if let expireAt = event.expireAt, expireAt < now {
+            return false
         }
+
+        guard !event.isGuerrilla, let eventDate = event.eventDate else {
+            return true
+        }
+
+        return Calendar.current.startOfDay(for: eventDate) >= Calendar.current.startOfDay(for: now)
+    }
+
+    private func eventOccurs(_ event: MatchEvent, on date: Date) -> Bool {
+        if let eventDate = event.eventDate {
+            return Calendar.current.isDate(eventDate, inSameDayAs: date)
+        }
+
+        return event.weekday == Weekday.from(calendar: .current, date: date)
+    }
+
+    private func eventPeriods(_ event: MatchEvent) -> [Int] {
+        event.periods.isEmpty ? [event.period] : event.periods
+    }
+
+    private func eventMatchesGenre(_ event: MatchEvent, genreFilter: EventGenre?) -> Bool {
+        guard let genreFilter else { return true }
+        return event.genres.contains(genreFilter)
+    }
+
+    private func eventMatchesDate(_ event: MatchEvent, filter: EventDateFilter, referenceDate: Date) -> Bool {
+        if event.isGuerrilla {
+            switch filter {
+            case .today, .all:
+                return true
+            case .specific(let date):
+                return Calendar.current.isDate(date, inSameDayAs: referenceDate)
+            }
+        }
+
+        switch filter {
+        case .today:
+            return eventOccurs(event, on: referenceDate)
+        case .specific(let date):
+            return eventOccurs(event, on: date)
+        case .all:
+            return true
+        }
+    }
+
+    private func eventMatchesAvailability(_ event: MatchEvent, filter: EventAvailabilityFilter) -> Bool {
+        guard filter == .matching else { return true }
+
+        if event.isGuerrilla {
+            return true
+        }
+
+        guard !freePeriods.isEmpty else { return false }
+        return eventPeriods(event).allSatisfy { period in
+            freePeriods.contains(FreePeriod(weekday: event.weekday, period: period))
+        }
+    }
+
+    private func eventMatchesCampus(_ event: MatchEvent, filter: EventCampusFilter) -> Bool {
+        switch filter {
+        case .myCampus:
+            guard let campus = profile.campus else { return true }
+            return eventCampusList(event).contains(campus)
+        case .campus(let campus):
+            return eventCampusList(event).contains(campus)
+        case .all:
+            return true
+        }
+    }
+
+    private func eventCampusList(_ event: MatchEvent) -> [Campus] {
+        if let campuses = event.campuses, !campuses.isEmpty {
+            return campuses
+        }
+        return [event.campus]
     }
 
     // MARK: - 空きコマ
@@ -416,6 +473,8 @@ final class AppStore {
         description: String,
         maxParticipants: Int,
         isGuerrilla: Bool,
+        eventCampus: Campus? = nil,
+        eventCampuses: [Campus]? = nil,
         locationName: String? = nil,
         latitude: Double? = nil,
         longitude: Double? = nil,
@@ -440,7 +499,9 @@ final class AppStore {
             hostDepartment: myDepartment,
             hostProfileImageFilename: profile.profileImageFilename,
             hostMBTI: profile.mbti,
-            campus: profile.campus ?? .higashiHiroshima,
+            hostCampus: profile.campus,
+            campus: eventCampus ?? profile.campus ?? .higashiHiroshima,
+            campuses: eventCampuses,
             weekday: weekday,
             period: periods.first ?? 1,
             periods: periods,
@@ -627,6 +688,10 @@ final class AppStore {
             Firestore.firestore().collection("user_blocks")
                 .document("\(uid)_\(id)").delete()
         }
+    }
+
+    func reportUser(id: String, reason: String, completion: @escaping (Error?) -> Void) {
+        FirestoreManager.shared.submitUserReport(reportedUserId: id, reason: reason, completion: completion)
     }
 
     func markThreadAsRead(id: UUID) {

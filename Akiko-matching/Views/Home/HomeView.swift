@@ -1,39 +1,16 @@
 import SwiftUI
 
-private enum HomeFeedMode: String, CaseIterable, Identifiable {
-    case today = "今日"
-    case allDays = "すべての日"
-
-    var id: String { rawValue }
-}
-
 struct HomeView: View {
     @Environment(AppStore.self) private var store
     @State private var genreFilter: EventGenre?
-    @State private var feedMode: HomeFeedMode = .today
 
     private var displayedEvents: [MatchEvent] {
-        switch feedMode {
-        case .today:
-            return store.eventsMatchingTodayFreeSlots(genreFilter: genreFilter)
-        case .allDays:
-            return store.eventsInMyFreeSlots(genreFilter: genreFilter)
-        }
+        store.eventsMatchingTodayFreeSlots(genreFilter: genreFilter)
     }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("表示", selection: $feedMode) {
-                    ForEach(HomeFeedMode.allCases) { mode in
-                        Text(mode.rawValue).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
-                .padding(.bottom, 4)
-
                 EventFeedView(
                     events: displayedEvents,
                     genreFilter: $genreFilter,
@@ -42,20 +19,14 @@ struct HomeView: View {
                 )
             }
             .neumorphicScreen()
-            .navigationTitle(feedMode.rawValue)
+            .navigationTitle("今日")
             .navigationBarTitleDisplayMode(.inline)
         }
     }
 
     @ViewBuilder
     private var homeBanner: some View {
-        if feedMode == .allDays {
-            bannerText(
-                icon: "calendar",
-                title: "すべての日",
-                message: "自分の空きコマに合う募集を表示中"
-            )
-        } else if let today = Weekday.from() {
+        if let today = Weekday.from() {
             let periods = store.freePeriods(for: today)
             if periods.isEmpty {
                 bannerText(

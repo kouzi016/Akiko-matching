@@ -55,6 +55,16 @@ struct SignUpView: View {
                         viewModel.signUp()
                     }
                     .padding(.horizontal, 24)
+
+                    Button {
+                        viewModel.signUp(allowAnyDomain: true)
+                    } label: {
+                        Text("テスト用アカウント作成")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(NeumorphicTheme.textSecondary)
+                            .padding(.top, 8)
+                    }
+                    .disabled(viewModel.email.isEmpty || viewModel.password.isEmpty)
                 }
                 
                 Button(action: {

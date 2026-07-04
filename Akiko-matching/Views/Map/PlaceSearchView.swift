@@ -65,8 +65,12 @@ struct PlaceSearchView: View {
     ))
     
     @State private var searchQuery = ""
+    @State private var activeQuickSearch: String?
     @State private var searchResults: [MKMapItem] = []
     @State private var campusSearchResults: [CampusFacility] = []
+    @State private var selectedCampusFilter: CampusType?
+    @State private var isChangingCampusProgrammatically = false
+    @State private var hasMovedMapSinceSearch = false
     
     enum PlaceItemSelection: Hashable {
         case place(MKMapItem)
@@ -97,6 +101,17 @@ struct PlaceSearchView: View {
     @State private var visibleRegion: MKCoordinateRegion?
     @State private var showWideAreaAlert = false
     @Namespace var mapScope
+
+    private var currentLocationBottomPadding: CGFloat {
+        selectedItem == nil ? 180 : 130
+    }
+
+    private var shouldShowSearchThisAreaButton: Bool {
+        selectedItem == nil &&
+        hasMovedMapSinceSearch &&
+        activeQuickSearch != "キャンパス" &&
+        (activeQuickSearch != nil || !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
     
     var body: some View {
         NavigationStack {
@@ -123,6 +138,37 @@ struct PlaceSearchView: View {
                 .mapScope(mapScope)
                 .onMapCameraChange(frequency: .onEnd) { context in
                     visibleRegion = context.region
+                    if activeQuickSearch == "キャンパス" {
+                        if isChangingCampusProgrammatically {
+                            isChangingCampusProgrammatically = false
+                        } else {
+                            refreshCampusResultsForVisibleRegion()
+                        }
+                    } else if activeQuickSearch != nil || !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        hasMovedMapSinceSearch = true
+                    }
+                }
+
+                if shouldShowSearchThisAreaButton {
+                    VStack {
+                        Button {
+                            rerunSearchInVisibleArea()
+                        } label: {
+                            Label("この範囲で検索", systemImage: "magnifyingglass")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(NeumorphicTheme.accent)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                                .background(.thickMaterial)
+                                .clipShape(Capsule())
+                                .shadow(color: Color.black.opacity(0.15), radius: 8, x: 0, y: 3)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 112)
+
+                        Spacer()
+                    }
+                    .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 
                 // 現在地ボタン
@@ -146,7 +192,7 @@ struct PlaceSearchView: View {
                                 .shadow(color: Color.black.opacity(0.15), radius: 5, x: 0, y: 2)
                         }
                         .padding(.trailing, 20)
-                        .padding(.bottom, 140)
+                        .padding(.bottom, currentLocationBottomPadding)
                     }
                 }
                 
@@ -196,6 +242,8 @@ struct PlaceSearchView: View {
                 } else {
                     // 下部の検索UI
                     VStack(spacing: 12) {
+                        campusShortcutBar
+
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 12) {
                                 quickSearchButton(title: "キャンパス", icon: "graduationcap.fill")
@@ -211,9 +259,18 @@ struct PlaceSearchView: View {
                                 .foregroundStyle(NeumorphicTheme.textSecondary)
                             TextField("場所を検索...", text: $searchQuery)
                                 .onSubmit {
-                                    performSearch(query: searchQuery)
+                                    rerunSearchInVisibleArea()
                                 }
                                 .submitLabel(.search)
+
+                            Button {
+                                rerunSearchInVisibleArea()
+                            } label: {
+                                Image(systemName: "magnifyingglass.circle.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(NeumorphicTheme.accent)
+                            }
+                            .buttonStyle(.plain)
                             
                             if !searchQuery.isEmpty {
                                 Button(action: {
@@ -247,6 +304,7 @@ struct PlaceSearchView: View {
                 }
             }
             .onAppear {
+                selectedCampusFilter = selectedCampusFilter ?? store.profile.campus.map(campusType(for:)) ?? .higashiHiroshima
                 if let campus = store.profile.campus {
                     let coordinate: CLLocationCoordinate2D
                     switch campus {
@@ -279,15 +337,16 @@ struct PlaceSearchView: View {
     }
     
     private func quickSearchButton(title: String, icon: String) -> some View {
-        let isSelected = searchQuery == title
+        let isSelected = activeQuickSearch == title
         return Button(action: {
             if isSelected {
-                searchQuery = ""
+                activeQuickSearch = nil
                 searchResults = []
                 campusSearchResults = []
                 selectedItem = nil
+                hasMovedMapSinceSearch = false
             } else {
-                searchQuery = title
+                activeQuickSearch = title
                 performSearch(query: title)
             }
         }) {
@@ -303,6 +362,42 @@ struct PlaceSearchView: View {
             .clipShape(Capsule())
             .shadow(color: Color.black.opacity(0.15), radius: 5, x: 0, y: 2)
         }
+    }
+
+    private var campusShortcutBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(orderedCampusTypes, id: \.self) { campus in
+                    campusShortcutButton(campus)
+                }
+            }
+            .padding(.horizontal, 20)
+        }
+    }
+
+    private var orderedCampusTypes: [CampusType] {
+        let allCampuses: [CampusType] = [.higashiHiroshima, .kasumi, .higashiSenda]
+        let preferredCampus = store.profile.campus.map(campusType(for:))
+
+        guard let preferredCampus else { return allCampuses }
+        return [preferredCampus] + allCampuses.filter { $0 != preferredCampus }
+    }
+
+    private func campusShortcutButton(_ campus: CampusType) -> some View {
+        let isSelected = selectedCampusFilter == campus
+
+        return Button {
+            jumpToCampus(campus)
+        } label: {
+            Text(campus.shortName)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(isSelected ? Color.white : NeumorphicTheme.textPrimary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(isSelected ? AnyShapeStyle(NeumorphicTheme.accent) : AnyShapeStyle(.thickMaterial))
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
     
     private func iconForFacility(_ type: CampusFacilityType) -> String {
@@ -335,11 +430,24 @@ struct PlaceSearchView: View {
     
     private func performSearch(query: String) {
         if query == "キャンパス" {
-            campusSearchResults = CampusData.facilities
+            activeQuickSearch = "キャンパス"
+            selectedCampusFilter = selectedCampusFilter ?? store.profile.campus.map(campusType(for:)) ?? .higashiHiroshima
+            if let campus = selectedCampusFilter {
+                showCampus(campus)
+            } else {
+                refreshCampusResultsForVisibleRegion()
+            }
             searchResults = []
+            selectedItem = nil
+            hasMovedMapSinceSearch = false
             return
         }
         
+        if ["カフェ", "レストラン", "公園"].contains(query) {
+            activeQuickSearch = query
+        } else {
+            activeQuickSearch = nil
+        }
         campusSearchResults = []
         
         let request = MKLocalSearch.Request()
@@ -384,7 +492,116 @@ struct PlaceSearchView: View {
                     let lon = item.placemark.coordinate.longitude
                     return abs(lat - centerLat) <= deltaLat && abs(lon - centerLon) <= deltaLon
                 }
+                hasMovedMapSinceSearch = false
             }
+        }
+    }
+
+    private func rerunSearchInVisibleArea() {
+        let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        let query = trimmed.isEmpty ? activeQuickSearch ?? "" : trimmed
+        guard !query.isEmpty else { return }
+        searchQuery = trimmed
+        selectedItem = nil
+        performSearch(query: query)
+    }
+
+    private func selectCampus(_ campus: CampusType) {
+        selectedCampusFilter = campus
+        activeQuickSearch = "キャンパス"
+        searchResults = []
+        selectedItem = nil
+        showCampus(campus)
+    }
+
+    private func jumpToCampus(_ campus: CampusType) {
+        let region = MKCoordinateRegion(
+            center: campus.centerCoordinate,
+            latitudinalMeters: campus.defaultMapSpanMeters,
+            longitudinalMeters: campus.defaultMapSpanMeters
+        )
+        selectedCampusFilter = campus
+        selectedItem = nil
+        visibleRegion = region
+        position = .region(region)
+
+        if activeQuickSearch == "キャンパス" {
+            showCampus(campus)
+        } else if let activeQuickSearch, !activeQuickSearch.isEmpty {
+            performSearch(query: searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? activeQuickSearch : searchQuery)
+        }
+    }
+
+    private func showCampus(_ campus: CampusType) {
+        campusSearchResults = CampusData.facilities.filter { $0.campus == campus }
+        isChangingCampusProgrammatically = true
+        position = .region(MKCoordinateRegion(
+            center: campus.centerCoordinate,
+            latitudinalMeters: campus.defaultMapSpanMeters,
+            longitudinalMeters: campus.defaultMapSpanMeters
+        ))
+        hasMovedMapSinceSearch = false
+    }
+
+    private func refreshCampusResultsForVisibleRegion() {
+        selectedCampusFilter = nil
+        searchResults = []
+        selectedItem = nil
+        campusSearchResults = campusFacilities(in: visibleRegion)
+        hasMovedMapSinceSearch = false
+    }
+
+    private func campusFacilities(in region: MKCoordinateRegion?) -> [CampusFacility] {
+        guard let region else {
+            return CampusData.facilities
+        }
+
+        let centerLat = region.center.latitude
+        let centerLon = region.center.longitude
+        let deltaLat = region.span.latitudeDelta / 2.0
+        let deltaLon = region.span.longitudeDelta / 2.0
+
+        let visibleFacilities = CampusData.facilities.filter { facility in
+            abs(facility.latitude - centerLat) <= deltaLat &&
+            abs(facility.longitude - centerLon) <= deltaLon
+        }
+
+        return visibleFacilities.isEmpty ? CampusData.facilities : visibleFacilities
+    }
+
+    private func campusType(for campus: Campus) -> CampusType {
+        switch campus {
+        case .higashiHiroshima: return .higashiHiroshima
+        case .kasumi: return .kasumi
+        case .higashiSenda: return .higashiSenda
+        }
+    }
+}
+
+private extension CampusType {
+    var shortName: String {
+        switch self {
+        case .higashiHiroshima: return "東広島"
+        case .kasumi: return "霞"
+        case .higashiSenda: return "東千田"
+        }
+    }
+
+    var centerCoordinate: CLLocationCoordinate2D {
+        switch self {
+        case .higashiHiroshima:
+            return CLLocationCoordinate2D(latitude: 34.405, longitude: 132.715)
+        case .kasumi:
+            return CLLocationCoordinate2D(latitude: 34.380, longitude: 132.478)
+        case .higashiSenda:
+            return CLLocationCoordinate2D(latitude: 34.381, longitude: 132.457)
+        }
+    }
+
+    var defaultMapSpanMeters: CLLocationDistance {
+        switch self {
+        case .higashiHiroshima: return 2200
+        case .kasumi, .higashiSenda: return 900
         }
     }
 }

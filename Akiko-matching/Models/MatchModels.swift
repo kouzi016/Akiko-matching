@@ -29,12 +29,72 @@ enum EventGenre: String, CaseIterable, Codable, Identifiable {
 
 // MARK: - キャンパス
 
-enum Campus: String, CaseIterable, Codable, Identifiable {
+enum Campus: String, CaseIterable, Codable, Identifiable, Hashable {
     case higashiHiroshima = "東広島キャンパス"
     case kasumi = "霞キャンパス"
     case higashiSenda = "東千田キャンパス"
 
     var id: String { rawValue }
+
+    var shortName: String {
+        switch self {
+        case .higashiHiroshima: "東広島"
+        case .kasumi: "霞"
+        case .higashiSenda: "東千田"
+        }
+    }
+}
+
+enum EventDateFilter: Equatable {
+    case today
+    case specific(Date)
+    case all
+
+    var label: String {
+        switch self {
+        case .today:
+            return "本日"
+        case .specific(let date):
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "ja_JP")
+            formatter.dateFormat = "M/d(E)"
+            return formatter.string(from: date)
+        case .all:
+            return "すべての日付"
+        }
+    }
+}
+
+enum EventAvailabilityFilter: String, CaseIterable, Identifiable {
+    case matching = "空きコマ一致"
+    case all = "すべて"
+
+    var id: String { rawValue }
+}
+
+enum EventCampusFilter: Equatable, Identifiable {
+    case myCampus
+    case campus(Campus)
+    case all
+
+    var id: String {
+        switch self {
+        case .myCampus: "myCampus"
+        case .campus(let campus): campus.rawValue
+        case .all: "all"
+        }
+    }
+
+    func label(profileCampus: Campus?) -> String {
+        switch self {
+        case .myCampus:
+            return "自分のキャンパス"
+        case .campus(let campus):
+            return campus.shortName
+        case .all:
+            return "すべて"
+        }
+    }
 }
 
 // MARK: - MBTI
@@ -243,7 +303,9 @@ struct MatchEvent: Identifiable, Codable, Hashable {
     let hostDepartment: String
     let hostProfileImageFilename: String?
     let hostMBTI: MBTI?
-    let campus: Campus
+    var hostCampus: Campus? = nil
+    var campus: Campus
+    var campuses: [Campus]? = nil
     var weekday: Weekday
     var period: Int // 互換性のため残す（最初の1コマ目）
     var periods: [Int] = [] // 最大2つまで保存

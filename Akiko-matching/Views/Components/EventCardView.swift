@@ -1,5 +1,6 @@
 import SwiftUI
 import FirebaseAuth
+import MapKit
 
 struct EventCardView: View {
     @Environment(AppStore.self) private var store
@@ -20,16 +21,21 @@ struct EventCardView: View {
     }
 
     private var hasJoined: Bool {
-        event.participantIDs.contains(currentUserId)
+        isMyEvent || event.participantIDs.contains(currentUserId)
     }
 
     private var isJoinDisabled: Bool {
-        event.isFull && !hasJoined
+        !isMyEvent && event.isFull && !hasJoined
     }
 
     private var joinButtonTitle: String {
+        if isMyEvent { return "チャットへ" }
         if hasJoined { return "チャットへ" }
         return event.isFull ? "満員" : "参加"
+    }
+
+    private var hasMapLocation: Bool {
+        event.latitude != nil && event.longitude != nil
     }
 
     var body: some View {
@@ -56,13 +62,12 @@ struct EventCardView: View {
             }
 
             HStack(spacing: 8) {
-                infoPill(icon: event.isGuerrilla ? "bolt.fill" : "clock.fill", text: event.scheduleLabel, color: event.isGuerrilla ? NeumorphicTheme.warning : NeumorphicTheme.accent)
+                if !event.isGuerrilla {
+                    infoPill(icon: "clock.fill", text: event.scheduleLabel, color: NeumorphicTheme.accent)
+                }
 
                 if let locName = event.locationName {
-                    Button(action: openEventOnMap) {
-                        infoPill(icon: "mappin.and.ellipse", text: locName, color: NeumorphicTheme.map)
-                    }
-                    .buttonStyle(.plain)
+                    infoPill(icon: "mappin.and.ellipse", text: locName, color: NeumorphicTheme.map)
                 }
 
                 infoPill(icon: "person.2.fill", text: "\(event.currentParticipants)/\(event.maxParticipants)", color: event.isFull ? .red : NeumorphicTheme.textSecondary)
@@ -104,33 +109,12 @@ struct EventCardView: View {
                 }
             }
 
-            if !isMyEvent {
-                Button(action: onJoin) {
-                    HStack {
-                        Image(systemName: "bubble.left.and.bubble.right.fill")
-                        Text(joinButtonTitle)
-                            .fontWeight(.semibold)
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(
-                                isJoinDisabled ?
-                                LinearGradient(colors: [.gray.opacity(0.5), .gray], startPoint: .topLeading, endPoint: .bottomTrailing) :
-                                LinearGradient(
-                                    colors: [NeumorphicTheme.accentSoft, NeumorphicTheme.accent],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                            .shadow(color: NeumorphicTheme.shadow.opacity(0.25), radius: 4, x: 2, y: 2)
-                    )
+            HStack(spacing: 10) {
+                joinButton
+
+                if hasMapLocation {
+                    mapButton
                 }
-                .buttonStyle(.plain)
-                .disabled(isJoinDisabled)
             }
         }
         .padding(16)
@@ -184,11 +168,53 @@ struct EventCardView: View {
         }
     }
 
-    private func openEventOnMap() {
+    private var joinButton: some View {
+        Button(action: onJoin) {
+            HStack {
+                Image(systemName: "bubble.left.and.bubble.right.fill")
+                Text(joinButtonTitle)
+                    .fontWeight(.semibold)
+            }
+            .font(.subheadline)
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(
+                        isJoinDisabled ?
+                        LinearGradient(colors: [.gray.opacity(0.5), .gray], startPoint: .topLeading, endPoint: .bottomTrailing) :
+                        LinearGradient(
+                            colors: [NeumorphicTheme.accentSoft, NeumorphicTheme.accent],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .shadow(color: NeumorphicTheme.shadow.opacity(0.25), radius: 4, x: 2, y: 2)
+            )
+        }
+        .buttonStyle(.plain)
+        .disabled(isJoinDisabled)
+    }
+
+    private var mapButton: some View {
+        Button(action: openEventInAppleMaps) {
+            Image(systemName: "map.fill")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(NeumorphicTheme.accent)
+                .frame(width: 48, height: 44)
+                .background(NeumorphicTheme.accent.opacity(0.12))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func openEventInAppleMaps() {
         if let lat = event.latitude, let lon = event.longitude {
-            store.selectedMapLat = lat
-            store.selectedMapLon = lon
-            store.selectedTab = 2
+            let placemark = MKPlacemark(coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon))
+            let item = MKMapItem(placemark: placemark)
+            item.name = event.locationName ?? event.description
+            item.openInMaps()
         }
     }
 

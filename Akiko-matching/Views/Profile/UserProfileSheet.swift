@@ -11,6 +11,8 @@ struct UserProfileSheet: View {
     @Environment(AppStore.self) private var store
     
     @State private var showBlockAlert = false
+    @State private var showReportSheet = false
+    @State private var showReportSuccess = false
     
     var body: some View {
         NavigationStack {
@@ -109,15 +111,35 @@ struct UserProfileSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(role: .destructive) {
-                        showBlockAlert = true
-                    } label: {
-                        Image(systemName: "hand.raised.fill")
-                            .foregroundStyle(.red)
+                    HStack(spacing: 14) {
+                        Button {
+                            showReportSheet = true
+                        } label: {
+                            Image(systemName: "flag.fill")
+                                .foregroundStyle(.orange)
+                        }
+
+                        Button(role: .destructive) {
+                            showBlockAlert = true
+                        } label: {
+                            Image(systemName: "hand.raised.fill")
+                                .foregroundStyle(.red)
+                        }
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("閉じる") { dismiss() }
+                }
+            }
+            .sheet(isPresented: $showReportSheet) {
+                ReportUserSheet(uid: uid) { reason, completion in
+                    store.reportUser(id: uid, reason: reason) { error in
+                        completion(error)
+                        if error == nil {
+                            showReportSheet = false
+                            showReportSuccess = true
+                        }
+                    }
                 }
             }
             .alert("ユーザーをブロック", isPresented: $showBlockAlert) {
@@ -128,6 +150,11 @@ struct UserProfileSheet: View {
                 }
             } message: {
                 Text("このユーザーの投稿が一覧に表示されなくなります。")
+            }
+            .alert("通報を送信しました", isPresented: $showReportSuccess) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text("運営が内容を確認します。")
             }
             .onAppear {
                 fetchProfile()
@@ -178,5 +205,73 @@ struct UserProfileSheet: View {
                 .foregroundStyle(NeumorphicTheme.textSecondary)
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+private struct ReportUserSheet: View {
+    let uid: String
+    let onSubmit: (String, @escaping (Error?) -> Void) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var reason = ""
+    @State private var isSubmitting = false
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("通報理由")
+                    .font(.headline)
+                    .foregroundStyle(NeumorphicTheme.textPrimary)
+
+                TextEditor(text: $reason)
+                    .frame(minHeight: 160)
+                    .padding(10)
+                    .background(NeumorphicTheme.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(NeumorphicTheme.baseDark, lineWidth: 1)
+                    )
+
+                Text("迷惑行為、不適切な投稿、なりすましなど、運営に確認してほしい内容を書いてください。")
+                    .font(.caption)
+                    .foregroundStyle(NeumorphicTheme.textSecondary)
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+
+                Spacer()
+            }
+            .padding(20)
+            .neumorphicScreen()
+            .navigationTitle("ユーザーを通報")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("キャンセル") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isSubmitting ? "送信中..." : "送信") {
+                        submit()
+                    }
+                    .disabled(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubmitting)
+                }
+            }
+        }
+    }
+
+    private func submit() {
+        isSubmitting = true
+        errorMessage = nil
+        onSubmit(reason) { error in
+            isSubmitting = false
+            if let error {
+                errorMessage = error.localizedDescription
+            }
+        }
     }
 }
