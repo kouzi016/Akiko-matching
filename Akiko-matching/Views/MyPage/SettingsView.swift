@@ -20,6 +20,11 @@ struct SettingsView: View {
                 NavigationLink(destination: BlockListView()) {
                     SettingsRow(icon: "person.crop.circle.badge.xmark", title: "ブロックリスト", subtitle: "ブロックしたユーザーを管理")
                 }
+
+                // デモデータ
+                NavigationLink(destination: DemoDataSettingsView()) {
+                    SettingsRow(icon: "sparkles", title: "デモデータ", subtitle: "発表用の募集とチャットを準備")
+                }
                 
                 // アカウント設定
                 NavigationLink(destination: AccountSettingsView()) {
@@ -68,6 +73,7 @@ private struct SettingsRow: View {
 
 struct AppSettingsView: View {
     @Environment(AppStore.self) private var store
+    @AppStorage("isGuerrillaEffectEnabled") private var isGuerrillaEffectEnabled = true
 
     var body: some View {
         @Bindable var bindableStore = store
@@ -86,6 +92,27 @@ struct AppSettingsView: View {
                         }
                     }
                     .pickerStyle(.segmented)
+                }
+                .padding(20)
+                .neumorphicConvex(cornerRadius: 16, padding: 0)
+
+                VStack(alignment: .leading, spacing: 14) {
+                    NeumorphicSectionHeader(
+                        title: "演出",
+                        subtitle: "アプリ内の表示演出を選べます"
+                    )
+
+                    Toggle(isOn: $isGuerrillaEffectEnabled) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("ゲリラ確定演出")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(NeumorphicTheme.textPrimary)
+                            Text("ゲリラ募集を見つけた時の確定演出を表示します")
+                                .font(.caption)
+                                .foregroundStyle(NeumorphicTheme.textSecondary)
+                        }
+                    }
+                    .tint(NeumorphicTheme.accent)
                 }
                 .padding(20)
                 .neumorphicConvex(cornerRadius: 16, padding: 0)
@@ -113,6 +140,121 @@ struct AppSettingsView: View {
         .neumorphicScreen()
         .navigationTitle("アプリ設定")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct DemoDataSettingsView: View {
+    @State private var isSeeding = false
+    @State private var isDeleting = false
+    @State private var statusMessage: String?
+    @State private var errorMessage: String?
+    @State private var showingDeleteAlert = false
+
+    private var isWorking: Bool {
+        isSeeding || isDeleting
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                VStack(alignment: .leading, spacing: 14) {
+                    NeumorphicSectionHeader(
+                        title: "現在のDBに投入",
+                        subtitle: "募集、オープンチャット、チャット履歴、デモ用プロフィールを固定IDで作成します"
+                    )
+
+                    NeumorphicButton(
+                        title: isSeeding ? "投入中..." : "デモデータを投入",
+                        systemImage: "square.and.arrow.down",
+                        isDisabled: isWorking
+                    ) {
+                        seedDemoData()
+                    }
+
+                    NeumorphicButton(
+                        title: isDeleting ? "削除中..." : "デモデータを削除",
+                        systemImage: "trash",
+                        isProminent: false,
+                        isDisabled: isWorking
+                    ) {
+                        showingDeleteAlert = true
+                    }
+
+                    if isWorking {
+                        ProgressView()
+                            .frame(maxWidth: .infinity)
+                    }
+
+                    if let statusMessage {
+                        Text(statusMessage)
+                            .font(.caption)
+                            .foregroundStyle(NeumorphicTheme.textSecondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(20)
+                .neumorphicConvex(cornerRadius: 16, padding: 0)
+            }
+            .padding(20)
+        }
+        .neumorphicScreen()
+        .navigationTitle("デモデータ")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("デモデータを削除しますか？", isPresented: $showingDeleteAlert) {
+            Button("キャンセル", role: .cancel) { }
+            Button("削除する", role: .destructive) {
+                deleteDemoData()
+            }
+        } message: {
+            Text("固定IDで作成した発表用データを現在のDBから削除します。")
+        }
+    }
+
+    private func seedDemoData() {
+        isSeeding = true
+        statusMessage = nil
+        errorMessage = nil
+
+        DemoDataSeeder.shared.seed { result in
+            isSeeding = false
+
+            switch result {
+            case .success(let seedResult):
+                statusMessage = "投入しました: 募集 \(seedResult.eventCount)件、チャット \(seedResult.chatThreadCount)件、プロフィール \(seedResult.profileCount)件"
+                if let profileWarning = seedResult.profileWarning {
+                    errorMessage = "プロフィール投入のみ失敗しました: \(profileWarning)"
+                }
+            case .failure(let error):
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func deleteDemoData() {
+        isDeleting = true
+        statusMessage = nil
+        errorMessage = nil
+
+        DemoDataSeeder.shared.deleteSeededData { result in
+            isDeleting = false
+
+            switch result {
+            case .success(let deleteResult):
+                statusMessage = "削除しました: 募集 \(deleteResult.eventCount)件、チャット \(deleteResult.chatThreadCount)件、プロフィール \(deleteResult.profileCount)件"
+                if let profileWarning = deleteResult.profileWarning {
+                    errorMessage = "プロフィール削除のみ失敗しました: \(profileWarning)"
+                }
+            case .failure(let error):
+                errorMessage = error.localizedDescription
+            }
+        }
     }
 }
 

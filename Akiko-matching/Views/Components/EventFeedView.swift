@@ -17,6 +17,7 @@ struct EventFeedView: View {
     // 脳汁演出用ステート
     @State private var showPachinkoEffect = false
     @State private var seenGuerrillaIDs: Set<UUID> = []
+    @AppStorage("isGuerrillaEffectEnabled") private var isGuerrillaEffectEnabled = true
     @AppStorage("hideGuerrillaEffectDate") private var hideGuerrillaEffectDate: String = ""
 
     private var guerrillaEvents: [MatchEvent] {
@@ -95,6 +96,15 @@ struct EventFeedView: View {
             }
             .onAppear { checkGuerrilla() }
             .onChange(of: events) { _, _ in checkGuerrilla() }
+            .onChange(of: isGuerrillaEffectEnabled) { _, isEnabled in
+                if !isEnabled {
+                    showPachinkoEffect = false
+                } else {
+                    hideGuerrillaEffectDate = ""
+                    seenGuerrillaIDs.removeAll()
+                    checkGuerrilla()
+                }
+            }
 
             // 先バレ・脳汁演出
             PachinkoFlashView(isShowing: $showPachinkoEffect) {
@@ -107,6 +117,8 @@ struct EventFeedView: View {
     }
 
     private func checkGuerrilla() {
+        guard isGuerrillaEffectEnabled else { return }
+
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         let todayString = formatter.string(from: Date())

@@ -17,7 +17,8 @@ struct ChatDetailView: View {
     var body: some View {
         Group {
             if let thread {
-                VStack(spacing: 0) {                    messageList(thread: thread)
+                VStack(spacing: 0) {
+                    messageList(thread: thread)
 
                     inputBar
                 }
@@ -169,7 +170,12 @@ struct ChatDetailView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 12) {
-                    ForEach(thread.messages) { message in
+                    ForEach(Array(thread.messages.enumerated()), id: \.element.id) { index, message in
+                        if shouldShowDateSeparator(at: index, in: thread.messages) {
+                            MessageDateSeparator(date: message.sentAt)
+                                .id("date-\(message.id.uuidString)")
+                        }
+
                         MessageBubble(message: message, thread: thread, onAvatarTap: { uid in
                             selectedUserID = uid
                         }, onUnsend: {
@@ -188,6 +194,14 @@ struct ChatDetailView: View {
                 }
             }
         }
+    }
+
+    private func shouldShowDateSeparator(at index: Int, in messages: [ChatMessage]) -> Bool {
+        guard messages.indices.contains(index) else { return false }
+        guard index > 0 else { return true }
+
+        let calendar = Calendar.current
+        return !calendar.isDate(messages[index].sentAt, inSameDayAs: messages[index - 1].sentAt)
     }
 
     private var inputBar: some View {
@@ -225,6 +239,40 @@ struct ChatDetailView: View {
 
 struct StringIdentifiable: Identifiable {
     let id: String
+}
+
+private struct MessageDateSeparator: View {
+    let date: Date
+
+    private var title: String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) {
+            return "今日"
+        }
+        if calendar.isDateInYesterday(date) {
+            return "昨日"
+        }
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ja_JP")
+        formatter.calendar = calendar
+        formatter.dateFormat = calendar.isDate(date, equalTo: Date(), toGranularity: .year) ? "M月d日" : "yyyy年M月d日"
+        return formatter.string(from: date)
+    }
+
+    var body: some View {
+        Text(title)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(NeumorphicTheme.textSecondary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .background(
+                Capsule()
+                    .fill(Color.white.opacity(0.78))
+                    .shadow(color: NeumorphicTheme.shadow.opacity(0.12), radius: 3, x: 2, y: 2)
+            )
+            .padding(.vertical, 4)
+    }
 }
 
 private struct MessageBubble: View {

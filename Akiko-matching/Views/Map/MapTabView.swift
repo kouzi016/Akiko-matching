@@ -36,8 +36,10 @@ struct MapTabView: View {
     @Namespace var mapScope
     
     var eventsWithLocation: [MatchEvent] {
-        store.allEvents.filter { event in
+        store.firestoreEvents.filter { event in
             guard event.latitude != nil && event.longitude != nil else { return false }
+            guard !store.blockedUserIDs.contains(event.hostId) && !store.blockedByIDs.contains(event.hostId) else { return false }
+            guard isEventCurrentlyVisible(event) else { return false }
 
             if let eventGenreFilter {
                 guard event.genres.contains(eventGenreFilter) else { return false }
@@ -49,6 +51,7 @@ struct MapTabView: View {
 
             return true
         }
+        .sorted { $0.createdAt > $1.createdAt }
     }
 
     private var isShowingEventMarkers: Bool {
@@ -444,6 +447,18 @@ struct MapTabView: View {
         }
 
         return store.freePeriods.contains(FreePeriod(weekday: event.weekday, period: event.period))
+    }
+
+    private func isEventCurrentlyVisible(_ event: MatchEvent, now: Date = Date()) -> Bool {
+        if let expireAt = event.expireAt, expireAt < now {
+            return false
+        }
+
+        guard !event.isGuerrilla, let eventDate = event.eventDate else {
+            return true
+        }
+
+        return Calendar.current.startOfDay(for: eventDate) >= Calendar.current.startOfDay(for: now)
     }
     
     private func iconForFacility(_ type: CampusFacilityType) -> String {
