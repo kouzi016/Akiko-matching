@@ -19,6 +19,7 @@ struct EventFeedView: View {
     @State private var seenGuerrillaIDs: Set<UUID> = []
     @AppStorage("isGuerrillaEffectEnabled") private var isGuerrillaEffectEnabled = true
     @AppStorage("hideGuerrillaEffectDate") private var hideGuerrillaEffectDate: String = ""
+    private let seenGuerrillaIDsKey = "seenGuerrillaEffectEventIDs"
 
     private var guerrillaEvents: [MatchEvent] {
         events.filter { $0.isGuerrilla }
@@ -94,14 +95,16 @@ struct EventFeedView: View {
                     selectedGroupThread = thread
                 }
             }
-            .onAppear { checkGuerrilla() }
+            .onAppear {
+                loadSeenGuerrillaIDs()
+                checkGuerrilla()
+            }
             .onChange(of: events) { _, _ in checkGuerrilla() }
             .onChange(of: isGuerrillaEffectEnabled) { _, isEnabled in
                 if !isEnabled {
                     showPachinkoEffect = false
                 } else {
                     hideGuerrillaEffectDate = ""
-                    seenGuerrillaIDs.removeAll()
                     checkGuerrilla()
                 }
             }
@@ -128,14 +131,29 @@ struct EventFeedView: View {
         }
         
         let currentUserId = Auth.auth().currentUser?.uid ?? AppStore.localUserId
+        var foundNewGuerrilla = false
 
         for event in guerrillaEvents {
             if event.hostId == currentUserId { continue }
             if !seenGuerrillaIDs.contains(event.id) {
                 seenGuerrillaIDs.insert(event.id)
-                showPachinkoEffect = true
+                foundNewGuerrilla = true
             }
         }
+
+        if foundNewGuerrilla {
+            saveSeenGuerrillaIDs()
+            showPachinkoEffect = true
+        }
+    }
+
+    private func loadSeenGuerrillaIDs() {
+        let ids = UserDefaults.standard.stringArray(forKey: seenGuerrillaIDsKey) ?? []
+        seenGuerrillaIDs = Set(ids.compactMap { UUID(uuidString: $0) })
+    }
+
+    private func saveSeenGuerrillaIDs() {
+        UserDefaults.standard.set(seenGuerrillaIDs.map(\.uuidString), forKey: seenGuerrillaIDsKey)
     }
 
     private var guerrillaSection: some View {

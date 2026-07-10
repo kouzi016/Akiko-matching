@@ -91,9 +91,6 @@ private struct OpenChatSlotRow: View {
                     Text(slot.displayTitle)
                         .font(.headline)
                         .foregroundStyle(NeumorphicTheme.textPrimary)
-                    Text("同じ空きコマのグループチャット")
-                        .font(.caption)
-                        .foregroundStyle(NeumorphicTheme.textSecondary)
                 }
                 Spacer()
                 if isJoined {

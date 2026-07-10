@@ -98,19 +98,11 @@ struct AuthSelectionView: View {
                     }
                 }
                 
-                Button(action: {
+                NeumorphicButton(title: "ログイン", isProminent: false, isDisabled: false) {
                     withAnimation {
                         authState = .login
                     }
-                }) {
-                    Text("既にアカウントをお持ちの方（ログイン）")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(NeumorphicTheme.accent)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .neumorphicConvex(cornerRadius: 14)
                 }
-                .buttonStyle(.plain)
             }
             .padding(.horizontal, 32)
             

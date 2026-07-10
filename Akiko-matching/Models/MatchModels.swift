@@ -206,7 +206,7 @@ enum Weekday: Int, CaseIterable, Codable, Identifiable {
         case .tuesday: "火曜日"
         case .wednesday: "水曜日"
         case .thursday: "木曜日"
-        case .friday: "金"
+        case .friday: "金曜日"
         }
     }
 
