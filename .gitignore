@@ -4,3 +4,7 @@ firestore-debug.log
 ui-debug.log
 firestore-tests/node_modules/
 firestore-tests/package*.json
+
+# Firebase client config (contains API keys; see *.example files)
+Akiko-matching/GoogleService-Info.plist
+android/app/google-services.json

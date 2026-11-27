@@ -441,7 +441,7 @@ MBTI はフィルターではなく並び替え要素です。`MBTI.isHighlyComp
 2. Xcode で `Akiko-matching.xcodeproj` を開きます。
 3. Swift Package Manager の依存関係解決を待ちます。
 4. Firebase プロジェクトを用意します。
-5. `GoogleService-Info.plist` を `Akiko-matching/GoogleService-Info.plist` に配置します。
+5. `GoogleService-Info.plist` を `Akiko-matching/GoogleService-Info.plist` に配置します。キーを含むためリポジトリには含めていません。項目の形は `Akiko-matching/GoogleService-Info.example.plist` を参照してください。
 6. Firebase Authentication でメール・パスワード認証を有効化します。
 7. Cloud Firestore を有効化します。
 8. iOS 17.0 以上のシミュレータまたは実機で実行します。
@@ -506,7 +506,7 @@ npx firebase-tools deploy --only firestore:rules --project akiko-matching
 
 必要なもの: Android Studio（同梱の JDK を使用）、Android SDK 35
 
-1. Firebase コンソールで Android アプリ（パッケージ名 `koji.akiko_matching`）を追加し、`google-services.json` を `android/app/` に配置します。
+1. Firebase コンソールで Android アプリ（パッケージ名 `koji.akiko_matching`）を追加し、`google-services.json` を `android/app/` に配置します。キーを含むためリポジトリには含めていません。項目の形は `android/app/google-services.example.json` を参照してください。
 2. APK をビルドします。
 
    ```bash
