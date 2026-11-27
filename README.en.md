@@ -28,71 +28,27 @@ The UI is in Japanese.
 
 ## Features
 
-### Accounts
-- Email and password sign-up with Firebase Authentication
-- Main features unlock only after email verification
-- Regular sign-up requires a `@hiroshima-u.ac.jp` university address; a separate test-account button allows any domain for demos
-- Password change, email change, and account deletion
-
-### Onboarding
-Nickname, profile image, year, campus, faculty, MBTI, bio, free periods (Mon–Fri, periods 1–5), and notification settings. Only nickname, year, campus, and faculty are required.
-
-### Free periods
-- Register free periods for Monday to Friday, periods 1–5, and edit them any time from My Page
-- Used to filter Home, Search, Map, and open chats
-- Optionally published on your profile so others can see when you are free
-
-### Meetup posts
-- Genres: study, play, food, dating (multiple allowed)
-- Specific date or today, one or more periods, 2–10 participants, description, target campus
-- Location picked from MapKit search and saved with coordinates
-- "Guerrilla" posts: short meetups open for the next hour only
-- Edit or delete your own posts; jump from a post to its chat
-
-### Home
-Shows meetups that match **today's** free periods, prioritizing your campus. Guerrilla posts get their own highlighted section.
-
-### Search
-Broader search by date (today / specific date / all), free-period match, campus, and genre, plus a shortcut to join open chats.
-
-### Map
-- Meetup pins; tap a pin to see the meetup and join its chat
-- Filter by your free periods and by genre
-- Campus shortcuts: Higashi-Hiroshima, Kasumi, Higashi-Senda
-- Quick searches: meetups, campus, cafés, restaurants, parks; "search this area"
-- Built-in data for Hiroshima University facilities (cafeterias, shops, libraries, gyms, faculty buildings, halls) including opening hours, searchable by student nicknames such as `工食`, `中図`, `ミライ`, or `学プラ`
-- Start a meetup from any place ("post here")
-
-### Chat
-- A chat per meetup, plus open group chats per free period
-- Unread counts and a tab badge, unsend own messages, mute, pin, hide, and leave chats
-- Open other users' profiles from their avatars
-
-### Notifications
-Local notifications for new meetups, meetups matching today's free periods, guerrilla posts, and new messages. Tapping opens the chat, and you can reply straight from the notification.
-
-### Safety
-- Block, unblock, and report users (reports go to Firestore `user_reports`)
-- Posts from users you blocked, or who blocked you, are hidden
-- Joining a meetup runs in a Firestore transaction that checks capacity and duplicate joins
-
-### Other
-- Light and dark themes with a custom neumorphic design (`NeumorphicTheme`)
-- Demo data that can be seeded into and removed from Firestore from Settings, for presentations
-
-## Matching rules (summary)
-
-- Meetup lists hide blocked users and expired posts, then put guerrilla posts first, then hosts with a highly compatible MBTI, then newest first
-- A multi-period meetup matches only if **all** its periods are within your free periods
-- Regular posts expire at 23:59:59 on the event day; guerrilla posts expire one hour after posting
+- **Free periods**: Register when you are free (Mon–Fri, periods 1–5). They drive the filters on Home, Search, and Map, and you can show them on your profile.
+- **Meetups**: Post a meetup with genre (study, play, food, dating), date and period, group size, and place. **Guerrilla** posts are open for the next hour only.
+- **Home**: Shows meetups that fit today's free periods.
+- **Search**: Find meetups by date, free-period match, campus, and genre.
+- **Map**: See meetups as pins and join from the map. Includes facility data for the Higashi-Hiroshima, Kasumi, and Higashi-Senda campuses, searchable by student nicknames such as `工食`, `中図`, or `ミライ`.
+- **Chat**: A chat for each meetup, plus open group chats for people who share a free period.
+- **Notifications**: Get notified about meetups that fit your free periods and about new messages.
+- **Safety**: Block and report users. Sign-up requires a Hiroshima University email address (`@hiroshima-u.ac.jp`).
+- **MBTI match**: Meetups from hosts with a compatible MBTI type are shown first.
 
 ## Tech stack
 
-Swift, SwiftUI, Observation, MapKit, CoreLocation, PhotosUI, UserNotifications, Firebase Authentication, Cloud Firestore, Swift Package Manager.
+- Swift / SwiftUI
+- MapKit / CoreLocation
+- UserNotifications
+- Firebase Authentication / Cloud Firestore
+- Swift Package Manager
 
 Requires iOS 17.0+ and Xcode 15.0+.
 
-## Setup (iOS)
+## Setup
 
 1. Clone the repository.
 
@@ -104,76 +60,31 @@ Requires iOS 17.0+ and Xcode 15.0+.
 3. Select your own development team under Signing & Capabilities.
 4. Create a Firebase project and add an iOS app.
 5. Put your `GoogleService-Info.plist` at `Akiko-matching/GoogleService-Info.plist`. It is not included in this repository because it contains API keys; see `Akiko-matching/GoogleService-Info.example.plist` for its shape.
-6. Enable Email/Password sign-in (with email verification) in Firebase Authentication, and enable Cloud Firestore.
+6. Enable Email/Password sign-in in Firebase Authentication, and enable Cloud Firestore.
 7. Run on a simulator or device with iOS 17.0 or later.
 
-## Firestore
+## Firestore security rules
 
-| Collection | Purpose |
-| --- | --- |
-| `users` | User profiles |
-| `events` | Meetup posts |
-| `chat_threads` | Chat threads and their messages |
-| `user_blocks` | Block relationships |
-| `user_reports` | User reports |
-
-`firestore.rules` allows only the reads and writes the iOS and Android apps actually perform:
-
-- `users`: readable by signed-in users, writable only by the owner
-- `events`: only the host can create, edit, or delete; joining or leaving may only add or remove yourself, with a capacity check
-- `chat_threads`: you can only add yourself; only participants can send, unsend, or leave
-- `user_blocks` and `user_reports`: created only by the user themselves; reports are not readable from the app
-
-Run the rule tests (40 cases on the Firebase Local Emulator):
+`firestore.rules` allows only the reads and writes the iOS and Android apps actually perform. Run the rule tests (40 cases on the Firebase Local Emulator):
 
 ```bash
 npm install --prefix firestore-tests firebase-tools @firebase/rules-unit-testing firebase
 npx --prefix firestore-tests firebase emulators:exec --only firestore --project akiko-matching-test "node firestore-tests/rules.test.mjs"
 ```
 
-Deploy the rules to your own project:
-
-```bash
-npx firebase-tools deploy --only firestore:rules --project <your-project-id>
-```
-
 ## Android version
 
-`android/` contains an Android version built with Kotlin and Jetpack Compose. It uses the same Firebase project and Firestore data format, so meetups and chats work across iOS and Android.
+`android/` contains an Android version built with Kotlin and Jetpack Compose. It uses the same Firebase project and data format, so meetups and chats work across iOS and Android. Maps use MapLibre with OpenFreeMap, and place search uses OpenStreetMap.
 
-- Same screens and features as iOS, with iOS-style navigation, sheets, alerts, and switches recreated
-- Maps use MapLibre with OpenFreeMap (free, no API key); place search uses OpenStreetMap's Overpass API with Nominatim as a fallback
-- Material Symbols stand in for SF Symbols, and the system font replaces SF Pro
+You need Android Studio and Android SDK 35. Add an Android app with package name `koji.akiko_matching` in the Firebase console, put `google-services.json` in `android/app/` (see `android/app/google-services.example.json`), then run:
 
-To build, you need Android Studio (with its bundled JDK) and Android SDK 35:
-
-1. Add an Android app with package name `koji.akiko_matching` in the Firebase console and put `google-services.json` in `android/app/` (see `android/app/google-services.example.json`).
-2. Build the APK.
-
-   ```bash
-   cd android && ./gradlew assembleRelease
-   ```
-
-A release build needs your own signing key in `android/keystore.properties` (not tracked by Git). `./gradlew installDebug -PuseEmulator=true` builds against the Firebase Local Emulator.
-
-## Project structure
-
-```text
-Akiko-matching/
-  Akiko_matchingApp.swift
-  ContentView.swift
-  Models/      MatchModels.swift, CampusFacility.swift
-  Services/    AppStore, FirestoreManager, ChatManager, UserService, ProfileImageStore, DemoDataSeeder
-  Views/       Auth, Onboarding, Home, Recruiting, Create, Map, Chat, MyPage, Profile, Components
-  Theme/       NeumorphicTheme.swift
-android/       Android version
-firestore.rules, firestore-tests/
+```bash
+cd android && ./gradlew assembleRelease
 ```
 
-## Known limitations
+## Future work
 
-- Profile images are stored on the device only and are not synced between devices.
-- Messages are stored as an array inside each `chat_threads` document; a subcollection would scale better.
-- Expired meetups are hidden on the client but not deleted; Cloud Functions or TTL policies could clean them up.
-- Seeding demo data writes directly to whichever Firestore project the app is connected to.
-- Deleting an account removes the Firebase Auth user and local data, but not related Firestore data.
+- Sync profile images across devices (currently stored on the device only)
+- Move chat messages into a subcollection
+- Delete expired meetups automatically
+- Switch to push notifications
