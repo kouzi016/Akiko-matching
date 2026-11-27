@@ -19,6 +19,16 @@ Akiko Matching is an iOS app for Hiroshima University students that turns free p
 
 The UI is in Japanese.
 
+## Background
+
+Many students spend their free periods between classes alone. At Hiroshima University, about 70% of students come from outside Hiroshima Prefecture, so many of them have few friends when they first arrive. This app was built to turn free periods into a chance to meet people who are free at the same time.
+
+## Team and role
+
+- Team project in a university seminar (4 members)
+- Development period: May to November 2026
+- My role: designing the main features, debugging, and AI-assisted implementation ("vibe coding")
+
 ## Why
 
 - Make free periods a chance to meet people instead of dead time.
