@@ -26,7 +26,7 @@ Many students spend their free periods between classes alone. At Hiroshima Unive
 ## Team and role
 
 - Team project in a university seminar (4 members)
-- Development period: May to November 2026
+- Development period: May to July 2026 (about 2 months)
 - My role: designing the main features, debugging, and AI-assisted implementation ("vibe coding")
 
 ## Why
