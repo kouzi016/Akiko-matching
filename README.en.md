@@ -38,49 +38,22 @@ The UI is in Japanese.
 - **Safety**: Block and report users. Sign-up requires a Hiroshima University email address (`@hiroshima-u.ac.jp`).
 - **MBTI match**: Meetups from hosts with a compatible MBTI type are shown first.
 
+## Engineering highlights
+
+- **iOS and Android**: Besides the iOS app (SwiftUI), there is an Android app (Kotlin + Jetpack Compose). Both use the same Firebase project and data format, so meetups and chats work across platforms.
+- **Security rules with tests**: Firestore security rules limit each operation to the right user (the owner, the host, or chat participants), verified by 40 test cases on the Firebase Local Emulator.
+
 ## Tech stack
 
-- Swift / SwiftUI
-- MapKit / CoreLocation
-- UserNotifications
+- Swift / SwiftUI / MapKit / CoreLocation / UserNotifications (iOS)
+- Kotlin / Jetpack Compose / MapLibre / OpenStreetMap (Android)
 - Firebase Authentication / Cloud Firestore
-- Swift Package Manager
 
-Requires iOS 17.0+ and Xcode 15.0+.
+Requires iOS 17.0+ or Android 8.0+.
 
-## Setup
+## Running it yourself
 
-1. Clone the repository.
-
-   ```bash
-   git clone https://github.com/kouzi016/Akiko-matching.git
-   ```
-
-2. Open `Akiko-matching.xcodeproj` in Xcode and wait for Swift Package Manager to resolve dependencies.
-3. Select your own development team under Signing & Capabilities.
-4. Create a Firebase project and add an iOS app.
-5. Put your `GoogleService-Info.plist` at `Akiko-matching/GoogleService-Info.plist`. It is not included in this repository because it contains API keys; see `Akiko-matching/GoogleService-Info.example.plist` for its shape.
-6. Enable Email/Password sign-in in Firebase Authentication, and enable Cloud Firestore.
-7. Run on a simulator or device with iOS 17.0 or later.
-
-## Firestore security rules
-
-`firestore.rules` allows only the reads and writes the iOS and Android apps actually perform. Run the rule tests (40 cases on the Firebase Local Emulator):
-
-```bash
-npm install --prefix firestore-tests firebase-tools @firebase/rules-unit-testing firebase
-npx --prefix firestore-tests firebase emulators:exec --only firestore --project akiko-matching-test "node firestore-tests/rules.test.mjs"
-```
-
-## Android version
-
-`android/` contains an Android version built with Kotlin and Jetpack Compose. It uses the same Firebase project and data format, so meetups and chats work across iOS and Android. Maps use MapLibre with OpenFreeMap, and place search uses OpenStreetMap.
-
-You need Android Studio and Android SDK 35. Add an Android app with package name `koji.akiko_matching` in the Firebase console, put `google-services.json` in `android/app/` (see `android/app/google-services.example.json`), then run:
-
-```bash
-cd android && ./gradlew assembleRelease
-```
+The Firebase config files (`GoogleService-Info.plist` / `google-services.json`) are not included because they contain API keys. See [docs/SETUP.en.md](docs/SETUP.en.md) to run the app with your own Firebase project.
 
 ## Future work
 

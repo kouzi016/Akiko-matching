@@ -5,7 +5,7 @@
 空きコマッチングは、広島大学の学生が自分の「空きコマ」を登録し、同じ時間に会える人、参加できる募集、近くの場所、チャットを一つの流れで使える iOS アプリです。SwiftUI と Firebase で実装しており、Android 版（Kotlin + Jetpack Compose）もあります。
 
 > [!NOTE]
-> 本アプリは学生が個人で開発した**非公式アプリ**であり、広島大学とは関係ありません。広島大学による公式の提供・承認・監修を受けたものではありません。
+> 本アプリは学生が開発した**非公式アプリ**であり、広島大学とは関係ありません。広島大学による公式の提供・承認・監修を受けたものではありません。
 >
 > This is an **unofficial** student project and is not affiliated with, endorsed by, or supported by Hiroshima University.
 
@@ -38,49 +38,22 @@
 - **安全機能**: ブロック・通報に対応。広島大学のメールアドレス（`@hiroshima-u.ac.jp`）による認証が必要です。
 - **MBTI 相性**: 自分と相性のよい MBTI の人の募集が上に表示されます。
 
+## 開発面の特徴
+
+- **iOS と Android の両対応**: iOS 版（SwiftUI）に加えて Android 版（Kotlin + Jetpack Compose）も実装。同じ Firebase プロジェクトとデータ形式を使うため、OS をまたいで募集やチャットができます。
+- **セキュリティルールとテスト**: Firestore のセキュリティルールで、本人・投稿者・チャット参加者だけが必要な操作をできるように制限し、Firebase Local Emulator 上の 40 ケースのテストで確認しています。
+
 ## 技術スタック
 
-- Swift / SwiftUI
-- MapKit / CoreLocation
-- UserNotifications
+- Swift / SwiftUI / MapKit / CoreLocation / UserNotifications（iOS 版）
+- Kotlin / Jetpack Compose / MapLibre / OpenStreetMap（Android 版）
 - Firebase Authentication / Cloud Firestore
-- Swift Package Manager
 
-動作環境: iOS 17.0 以上、Xcode 15.0 以上
+動作環境: iOS 17.0 以上、Android 8.0 以上
 
-## セットアップ
+## 動かすには
 
-1. リポジトリをクローンします。
-
-   ```bash
-   git clone https://github.com/kouzi016/Akiko-matching.git
-   ```
-
-2. Xcode で `Akiko-matching.xcodeproj` を開き、Swift Package Manager の依存関係解決を待ちます。
-3. Signing & Capabilities で自分の開発チームを選びます。
-4. Firebase プロジェクトを用意し、iOS アプリを追加します。
-5. `GoogleService-Info.plist` を `Akiko-matching/GoogleService-Info.plist` に配置します。キーを含むためリポジトリには含めていません。項目の形は `Akiko-matching/GoogleService-Info.example.plist` を参照してください。
-6. Firebase Authentication でメール・パスワード認証を、あわせて Cloud Firestore を有効化します。
-7. iOS 17.0 以上のシミュレータまたは実機で実行します。
-
-## Firestore セキュリティルール
-
-`firestore.rules` に、iOS 版・Android 版が行う読み書きだけを許可するルールを用意しています。ルールのテスト（Firebase Local Emulator 上で 40 ケース）:
-
-```bash
-npm install --prefix firestore-tests firebase-tools @firebase/rules-unit-testing firebase
-npx --prefix firestore-tests firebase emulators:exec --only firestore --project akiko-matching-test "node firestore-tests/rules.test.mjs"
-```
-
-## Android 版
-
-`android/` に Kotlin + Jetpack Compose で実装した Android 版があります。iOS 版と同じ Firebase プロジェクト・データ形式を使うため、iOS と Android の間で募集やチャットをそのままやり取りできます。地図は MapLibre + OpenFreeMap、場所検索は OpenStreetMap を使っています。
-
-ビルドには Android Studio と Android SDK 35 が必要です。Firebase コンソールで Android アプリ（パッケージ名 `koji.akiko_matching`）を追加し、`google-services.json` を `android/app/` に配置してから（項目の形は `android/app/google-services.example.json` を参照）、次を実行します。
-
-```bash
-cd android && ./gradlew assembleRelease
-```
+Firebase の設定ファイル（`GoogleService-Info.plist` / `google-services.json`）はキーを含むため、リポジトリには含めていません。自分の Firebase プロジェクトで動かす手順は [docs/SETUP.md](docs/SETUP.md) を参照してください。
 
 ## 今後の課題
 
