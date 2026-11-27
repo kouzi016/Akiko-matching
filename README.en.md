@@ -51,6 +51,10 @@ Many students spend their free periods between classes alone. At Hiroshima Unive
 ## Engineering highlights
 
 - **iOS and Android**: Besides the iOS app (SwiftUI), there is an Android app (Kotlin + Jetpack Compose). Both use the same Firebase project and data format, so meetups and chats work across platforms.
+- **No overbooking or double joins**: Joining a meetup runs in a Firestore transaction, so simultaneous joins can't exceed the group size or add the same person twice.
+- **Multi-period matching**: A meetup that spans several periods (e.g. 2nd–3rd) matches only if every one of those periods is in your free periods.
+- **No duplicate notifications**: Notifications use the meetup or message ID as their identifier, so reloading data never delivers the same notification twice.
+- **Campus search by student nicknames**: A hand-built dataset of 49 facilities across 3 Hiroshima University campuses (with opening hours) can be searched by the nicknames students actually use, such as `工食`, `中図`, or `ミライ`.
 - **Security rules with tests**: Firestore security rules limit each operation to the right user (the owner, the host, or chat participants), verified by 40 test cases on the Firebase Local Emulator.
 
 ## Tech stack
