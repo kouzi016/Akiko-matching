@@ -1,3 +1,5 @@
+**日本語** | [English](README.en.md)
+
 # 空きコマッチング
 
 空きコマッチングは、広島大学の学生が自分の「空きコマ」を登録し、同じ時間に会える人、参加できる募集、近くの場所、チャットを一つの流れで使える iOS アプリです。募集投稿、空きコマ一致、マップ、オープンチャット、プロフィール、安全機能を SwiftUI と Firebase で実装しています。
@@ -450,7 +452,7 @@ MBTI はフィルターではなく並び替え要素です。`MBTI.isHighlyComp
 1. リポジトリをクローンします。
 
    ```bash
-   git clone https://github.com/labnet-member/26-practical-seminer-Team2.git
+   git clone https://github.com/kouzi016/Akiko-matching.git
    ```
 
 2. Xcode で `Akiko-matching.xcodeproj` を開きます。
