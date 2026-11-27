@@ -1,0 +1,7 @@
+{
+  "_comment": "Firebase Local Emulator 専用のテストアカウント（本番の Firebase には存在しません）",
+  "accounts": [
+    { "email": "tester1@hiroshima-u.ac.jp", "password": "emulator-pass-1" },
+    { "email": "tester2@hiroshima-u.ac.jp", "password": "emulator-pass-2" }
+  ]
+}

@@ -460,6 +460,64 @@ MBTI はフィルターではなく並び替え要素です。`MBTI.isHighlyComp
 
 Firestore Rules はクライアント側のチェックだけに頼らず、ユーザー本人確認、投稿者権限、チャット参加者権限、通報作成権限を必ずサーバー側でも制御してください。
 
+### Firestore セキュリティルール
+
+`firestore.rules` に iOS 版・Android 版の両方が行う読み書きだけを許可するルールを用意しています。
+
+- `users`: 閲覧はログインユーザー、書き込みは本人のみ
+- `events`: 投稿・編集・削除は投稿者のみ。参加・退出は「自分を1人だけ追加/削除」かつ満員チェック付き
+- `chat_threads`: 参加は自分の追加のみ。メッセージ送信・取り消し・退出は参加者のみ。関連チャット削除は募集の投稿者のみ
+- `user_blocks`: ドキュメント ID `ブロックした人_ブロックされた人` で本人のみ作成・削除
+- `user_reports`: 作成のみ（閲覧はコンソール / Admin SDK）
+- デモデータ（`demoSeedId` 付きの固定 ID データ）は設定画面から投入・削除可能
+
+ルールのテスト（Firebase Local Emulator 上で 40 ケース）:
+
+```bash
+npm install --prefix firestore-tests firebase-tools @firebase/rules-unit-testing firebase
+npx --prefix firestore-tests firebase emulators:exec --only firestore --project akiko-matching-test "node firestore-tests/rules.test.mjs"
+```
+
+本番への反映:
+
+```bash
+npx firebase-tools login
+npx firebase-tools deploy --only firestore:rules --project akiko-matching
+```
+
+## Android 版
+
+`android/` に Kotlin + Jetpack Compose で実装した Android 版があります。iOS 版と同じ Firebase プロジェクト・同じ Firestore データ形式を使うため、iOS と Android の間で募集・チャットがそのままやり取りできます。
+
+- 画面・機能は iOS 版と同じ（ニューモーフィックテーマ、iOS 風のナビゲーションバー・シート・アラート・メニュー・スイッチを再現）
+- 地図は MapLibre + OpenFreeMap（無料・API キー不要）
+- 場所検索は OpenStreetMap の Overpass API（カテゴリ・名前検索）と Nominatim（フォールバック）
+- 通知はローカル通知（チャットは通知から返信可能）
+
+### Android 版との違い（OS 上の制約）
+
+- アイコン: SF Symbols は Android で使用できないため、形の近い Material Symbols を使用
+- フォント: SF Pro の代わりに端末標準のフォント（日本語は Noto Sans CJK）
+- 「Apple Mapで開く」→「マップアプリで開く」（端末の地図アプリを起動）
+- お店の検索結果は OpenStreetMap のデータのため、Apple マップより件数が少ない場合があります
+- 無料の検索サーバーが混雑している時は、検索に数秒〜10秒程度かかることがあります
+
+### ビルド
+
+必要なもの: Android Studio（同梱の JDK を使用）、Android SDK 35
+
+1. Firebase コンソールで Android アプリ（パッケージ名 `koji.akiko_matching`）を追加し、`google-services.json` を `android/app/` に配置します。
+2. APK をビルドします。
+
+   ```bash
+   cd android && ./gradlew assembleRelease
+   ```
+
+   `android/app/build/outputs/apk/release/app-release.apk` をそのまま配布できます（受け取った人は「提供元不明のアプリ」のインストールを許可して開きます）。
+
+- 署名鍵は `android/release.jks` と `android/keystore.properties`（Git 管理外）です。アップデートを配る時は同じ鍵で署名する必要があるため、安全な場所にバックアップしてください。
+- `./gradlew installDebug -PuseEmulator=true` で Firebase Local Emulator（`adb reverse tcp:9099 tcp:9099` / `tcp:8080 tcp:8080`）に接続するビルドになります（動作確認用）。
+
 ## 主なファイル構成
 
 ```text

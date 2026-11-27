@@ -1,0 +1,202 @@
+rules_version = '2';
+
+// 空きコマッチング Firestore セキュリティルール
+// iOS 版・Android 版の両クライアントが現在行っている読み書きだけを許可する。
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // MARK: - 共通
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    // 変更されたフィールド
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // 設定画面の「デモデータ投入・削除」で作る固定 ID のデータ
+    function demoSeedId() {
+      return 'akiko-current-db-demo';
+    }
+
+    function isDemoWrite() {
+      return request.resource.data.get('demoSeedId', '') == demoSeedId()
+        && (resource == null || resource.data.get('demoSeedId', '') == demoSeedId());
+    }
+
+    function isDemoDelete() {
+      return resource == null || resource.data.get('demoSeedId', '') == demoSeedId();
+    }
+
+    // MARK: - users（プロフィール）
+
+    match /users/{userId} {
+      // 募集の投稿者・チャット相手・ブロックリストのプロフィールを表示するため、ログインユーザーは閲覧可
+      allow read: if signedIn();
+
+      // 本人のみ作成・更新・削除できる
+      allow create, update: if signedIn() && uid() == userId
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() <= 50
+        && request.resource.data.bio is string
+        && request.resource.data.bio.size() <= 1000;
+      allow delete: if signedIn() && uid() == userId;
+
+      // デモ用プロフィール
+      allow create, update: if signedIn() && userId.matches('demo-.*') && isDemoWrite();
+      allow delete: if signedIn() && userId.matches('demo-.*') && isDemoDelete();
+    }
+
+    // MARK: - events（募集）
+
+    match /events/{eventId} {
+      function newData() {
+        return request.resource.data;
+      }
+
+      function validEvent() {
+        return newData().hostId is string
+          && newData().participantIDs is list
+          && newData().maxParticipants is int
+          && newData().maxParticipants >= 2
+          && newData().maxParticipants <= 10
+          && newData().description is string
+          && newData().description.size() <= 1000;
+      }
+
+      allow read: if signedIn();
+
+      // 投稿: 投稿者は自分、最初の参加者も自分
+      allow create: if signedIn()
+        && validEvent()
+        && newData().hostId == uid()
+        && newData().participantIDs == [uid()]
+        && newData().currentParticipants == 1;
+
+      // 投稿者による編集（投稿者の付け替えは不可）
+      allow update: if signedIn()
+        && resource.data.hostId == uid()
+        && newData().hostId == uid()
+        && validEvent();
+
+      // 参加: 自分を1人だけ追加。満員チェックと人数の整合性をサーバー側でも確認する
+      allow update: if signedIn()
+        && changedKeys().hasOnly(['participantIDs', 'currentParticipants'])
+        && !(uid() in resource.data.participantIDs)
+        && newData().participantIDs == resource.data.participantIDs.concat([uid()])
+        && newData().currentParticipants == newData().participantIDs.size()
+        && newData().participantIDs.size() <= resource.data.maxParticipants;
+
+      // 退出: 自分だけを取り除く
+      allow update: if signedIn()
+        && changedKeys().hasOnly(['participantIDs', 'currentParticipants'])
+        && uid() in resource.data.participantIDs
+        && !(uid() in newData().participantIDs)
+        && resource.data.participantIDs.hasAll(newData().participantIDs)
+        && newData().participantIDs.size() == resource.data.participantIDs.size() - 1
+        && newData().currentParticipants == newData().participantIDs.size();
+
+      // 削除は投稿者のみ
+      allow delete: if signedIn() && resource != null && resource.data.hostId == uid();
+
+      // デモ募集
+      allow create, update: if signedIn() && newData().hostId.matches('demo-.*') && isDemoWrite();
+      allow delete: if signedIn() && isDemoDelete();
+    }
+
+    // MARK: - chat_threads（チャット）
+
+    match /chat_threads/{threadId} {
+      function newData() {
+        return request.resource.data;
+      }
+
+      function isParticipant() {
+        return uid() in resource.data.participantIDs;
+      }
+
+      // 現在のクライアントは参加前にオープンチャット（kind == group）一覧と
+      // eventId 一致のスレッドを検索して参加するため、ログインユーザーは閲覧可
+      allow read: if signedIn();
+
+      // 作成: 自分が参加者に含まれていること
+      allow create: if signedIn()
+        && newData().participantIDs is list
+        && uid() in newData().participantIDs
+        && newData().messages is list
+        && newData().kind in ['group', 'eventGroup'];
+
+      // 参加: 自分を1人だけ追加（set による上書きのため、デモ印の消去のみ許容）
+      allow update: if signedIn()
+        && changedKeys().hasOnly(['participantIDs', 'demoSeedId'])
+        && !(uid() in resource.data.participantIDs)
+        && newData().participantIDs.hasAll(resource.data.participantIDs)
+        && uid() in newData().participantIDs
+        && newData().participantIDs.size() == resource.data.participantIDs.size() + 1;
+
+      // 参加者: メッセージ送信・送信取り消し・退出
+      allow update: if signedIn()
+        && isParticipant()
+        && changedKeys().hasOnly(['messages', 'participantIDs'])
+        && newData().messages is list
+        && newData().messages.size() <= 5000
+        && (
+          newData().participantIDs == resource.data.participantIDs
+          || (
+            !(uid() in newData().participantIDs)
+            && resource.data.participantIDs.hasAll(newData().participantIDs)
+            && newData().participantIDs.size() == resource.data.participantIDs.size() - 1
+          )
+        );
+
+      // 募集削除時: 投稿者（partnerMemberId）が関連チャットを削除できる
+      allow delete: if signedIn() && resource != null && resource.data.get('partnerMemberId', '') == uid();
+
+      // デモチャット
+      allow create, update: if signedIn() && isDemoWrite();
+      allow delete: if signedIn() && isDemoDelete();
+    }
+
+    // MARK: - user_blocks（ブロック）
+
+    match /user_blocks/{blockId} {
+      // 自分がブロックした / 自分をブロックしている関係のみ閲覧可
+      allow read: if signedIn()
+        && (resource.data.blockerId == uid() || resource.data.blockedId == uid());
+
+      // ドキュメント ID は「ブロックした人_ブロックされた人」
+      allow create, update: if signedIn()
+        && request.resource.data.blockerId == uid()
+        && request.resource.data.blockedId is string
+        && blockId == uid() + '_' + request.resource.data.blockedId;
+
+      allow delete: if signedIn() && (resource == null || resource.data.blockerId == uid());
+    }
+
+    // MARK: - user_reports（通報）
+
+    match /user_reports/{reportId} {
+      // 通報の作成のみ可能。閲覧・変更は管理者（コンソール / Admin SDK）のみ
+      allow create: if signedIn()
+        && request.resource.data.reporterId == uid()
+        && request.resource.data.reportedUserId is string
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() > 0
+        && request.resource.data.reason.size() <= 2000
+        && request.resource.data.status == 'pending'
+        && request.resource.data.id == reportId;
+      allow read, update, delete: if false;
+    }
+
+    // それ以外はすべて拒否
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
