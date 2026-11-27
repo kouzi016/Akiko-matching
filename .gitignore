@@ -8,3 +8,7 @@ firestore-tests/package*.json
 # Firebase client config (contains API keys; see *.example files)
 Akiko-matching/GoogleService-Info.plist
 android/app/google-services.json
+
+# macOS / Xcode per-user files
+.DS_Store
+xcuserdata/
