@@ -2,6 +2,21 @@
 
 空きコマッチングは、広島大学の学生が自分の「空きコマ」を登録し、同じ時間に会える人、参加できる募集、近くの場所、チャットを一つの流れで使える iOS アプリです。募集投稿、空きコマ一致、マップ、オープンチャット、プロフィール、安全機能を SwiftUI と Firebase で実装しています。
 
+> [!NOTE]
+> 本アプリは学生が個人で開発した**非公式アプリ**であり、広島大学とは関係ありません。広島大学による公式の提供・承認・監修を受けたものではありません。
+>
+> This is an **unofficial** student project and is not affiliated with, endorsed by, or supported by Hiroshima University.
+
+## スクリーンショット
+
+| ホーム | 探す | マップ（募集） | マップ（キャンパス） |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/home.jpg" width="200" alt="ホーム"> | <img src="docs/screenshots/search.jpg" width="200" alt="探す"> | <img src="docs/screenshots/map-recruiting.jpg" width="200" alt="マップ（募集）"> | <img src="docs/screenshots/map-campus.jpg" width="200" alt="マップ（キャンパス）"> |
+
+| チャット | マイページ（空きコマ登録） | プロフィール |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/chat.jpg" width="200" alt="チャット"> | <img src="docs/screenshots/mypage.jpg" width="200" alt="マイページ"> | <img src="docs/screenshots/profile.jpg" width="200" alt="プロフィール"> |
+
 ## アプリの目的
 
 - 空きコマを「何もない時間」ではなく、人と会うきっかけにする。
